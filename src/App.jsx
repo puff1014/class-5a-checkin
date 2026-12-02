@@ -27,7 +27,8 @@ function isTeacher(user) {
 
 const firebaseConfig = isJg83 ? jg83FirebaseConfig : { apiKey: "AIzaSyArwz6gPeW9lNq_8LOfnKYwZmkRN-Wgtb8", authDomain: "class-5a-app.firebaseapp.com", projectId: "class-5a-app", storageBucket: "class-5a-app.firebasestorage.app", messagingSenderId: "828328241350", appId: "1:828328241350:web:5d39d529209f87a2540fc7" };
 const ORIGINAL_STUDENTS = isJg83 ? [] : [{ id: '1', name: '陳昕佑' }, { id: '2', name: '徐偉綸' }, { id: '3', name: '蕭淵群' }, { id: '4', name: '吳秉晏' }, { id: '5', name: '呂秉蔚' }, { id: '6', name: '吳家昇' }, { id: '7', name: '翁芷儀' }, { id: '8', name: '鄭筱妍' }, { id: '9', name: '周筱涵' }, { id: '10', name: '李婕妤' }];
-const SPECIAL_IDS = isJg83 ? [] : ['5', '7', '8'];
+const ORIGINAL_SPECIAL_IDS = ['5', '7', '8'];
+const JG83_GRADE_FIVE_ARRIVAL_IDS = ['2', '5', '6'];
 const ROUTINE_TASKS = ["帶學用品", "複習+預習", "訂正功課"];
 const ROUTINE_START_DATE = '2026-11-01'; // 測試期先設為今天，確認無誤後再改為 2026-11-01
 const HOMEWORK_ID_START_DATE = '2026-11-07';
@@ -42,7 +43,8 @@ const taskManualStatus = (data, task) => {
 };
 const taskCompleted = (data, task) => { const keys=taskKeys(task); if (Object.prototype.hasOwnProperty.call(data?.completedTasks || {}, keys[0])) return data.completedTasks[keys[0]] === true; return keys.slice(1).some(key => data?.completedTasks?.[key] === true); };
 
-const QUICK_TAGS = ["預習數課", "數習", "數日記", "背成+小", "聯絡簿", "國甲", "國乙", "國丙", "國卷", "默寫", "國習", "國隨", "作文", "閱讀B", "念課文*3+解釋*3", "閱讀(  )分+3C(  )分"];
+const JG83_GRADE_FIVE_QUICK_TAGS = ['數習', '國習', '數八格', '國隨', '作文'];
+const ORIGINAL_QUICK_TAGS = ["預習數課", "數習", "數日記", "背成+小", "聯絡簿", "國甲", "國乙", "國丙", "國卷", "默寫", "國習", "國隨", "作文", "閱讀B", "念課文*3+解釋*3", "閱讀(  )分+3C(  )分"];
 
 const formatDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const maskName = (n) => n ? n[0] + "O" + (n[2] || "") : "";
@@ -269,6 +271,8 @@ const App = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
 
   const fifthGrade = selectedAcademicYear === (isJg83 ? '115' : '114');
+  const isJg83GradeFive = isJg83 && fifthGrade;
+  const quickTags = isJg83GradeFive ? JG83_GRADE_FIVE_QUICK_TAGS : ORIGINAL_QUICK_TAGS;
   const grade = fifthGrade ? '五年甲班' : '六年甲班';
   const getCohortYear = (date) => date.getFullYear() - 1911 - (date.getMonth() < 7 ? 1 : 0);
   const canStudentCheckIn = (now) => {
@@ -486,7 +490,10 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
     if (!time) return 'absent';
     const [h, m, s] = time.split(':').map(Number);
     const totalS = h * 3600 + m * 60 + (s || 0);
-    if (SPECIAL_IDS.includes(id)) return totalS >= 8 * 3600 + 10 * 60 + 30 ? 'late' : 'on-time';
+    if (isJg83GradeFive && JG83_GRADE_FIVE_ARRIVAL_IDS.includes(id)) {
+      return totalS > 8 * 3600 + 10 * 60 ? 'late' : 'on-time';
+    }
+    if (!isJg83 && ORIGINAL_SPECIAL_IDS.includes(id)) return totalS >= 8 * 3600 + 10 * 60 + 30 ? 'late' : 'on-time';
     return totalS >= 7 * 3600 + 40 * 60 + 1 ? 'late' : 'on-time';
   };
 
@@ -502,7 +509,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
     if (!actionTime) return false;
     const [h, m, s] = actionTime.split(':').map(Number);
     const totalS = h * 3600 + m * 60 + (s || 0);
-    if (SPECIAL_IDS.includes(id)) return totalS > 8 * 3600 + 15 * 60;
+    if (!isJg83 && ORIGINAL_SPECIAL_IDS.includes(id)) return totalS > 8 * 3600 + 15 * 60;
     return totalS >= 7 * 3600 + 40 * 60 + 1;
   };
 
@@ -1270,7 +1277,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
           </div>
           {isEditing && (
             <div className="flex flex-wrap gap-2 mb-4 animate-fade-in pr-2 shrink-0 relative z-10">
-              {QUICK_TAGS.map(t => <button key={t} onClick={() => isNewHomeworkDate(formatDate(viewDate)) ? setEditingItems(p => [...p, {id:createHomeworkId(), text:t, colorIdx:0}]) : setAnnouncementText(p => p ? p + '\n' + t : t)} className="px-4 py-2 bg-white/10 border border-white/20 rounded-xl text-xl font-bold hover:bg-white/30 transition-all">{t}</button>)}
+              {quickTags.map(t => <button key={t} onClick={() => isNewHomeworkDate(formatDate(viewDate)) ? setEditingItems(p => [...p, {id:createHomeworkId(), text:t, colorIdx:0}]) : setAnnouncementText(p => p ? p + '\n' + t : t)} className="px-4 py-2 bg-white/10 border border-white/20 rounded-xl text-xl font-bold hover:bg-white/30 transition-all">{t}</button>)}
             </div>
           )}
           <div className="flex-1 bg-black/20 rounded-[2.5rem] p-8 shadow-inner relative z-10 backdrop-blur-sm border border-white/5 overflow-y-auto">
