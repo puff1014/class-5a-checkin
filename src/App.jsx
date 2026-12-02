@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebase/auth';
+import { getAuth, signInAnonymously, signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebase/auth';
 import { getFirestore, collection, onSnapshot, doc, setDoc, serverTimestamp, getDocs, writeBatch, deleteField } from 'firebase/firestore';
 import { Ship, ScrollText, ChevronLeft, ChevronRight, XCircle, Clock, UserCheck, Plus, Minus, Trash2, LayoutDashboard, Calendar, Trophy, XOctagon, CheckCircle2, Smile, Lock, Unlock, ArrowUp, ArrowDown, Printer, UserMinus, Type, GripVertical, Edit3, AlertTriangle, History, CalendarDays, Anchor, X, Megaphone, BellRing, Cloud, Sun, Zap, Leaf, CheckCircle, ArrowLeft, BatteryFull, BatteryLow, Frown, Radar, DownloadCloud } from 'lucide-react';
 
@@ -65,6 +65,8 @@ const MoodStation = ({ student, onSave, onComplete, onClose }) => {
   const [step, setStep] = useState(1);
   const [selectedQuadrant, setSelectedQuadrant] = useState(null);
   const [selectedWord, setSelectedWord] = useState('');
+  const [moodSaving, setMoodSaving] = useState(false);
+  const [moodError, setMoodError] = useState('');
   const [dailyGuide, setDailyGuide] = useState('');
 
   const moodData = {
@@ -158,11 +160,18 @@ const MoodStation = ({ student, onSave, onComplete, onClose }) => {
     setStep(2);
   };
 
-  const selectWord = (word) => {
-    setSelectedWord(word);
-    setStep(3);
-    if (onSave && selectedQuadrant) {
-        onSave({ quadrant: selectedQuadrant.id, word: word });
+  const selectWord = async (word) => {
+    if (moodSaving || !selectedQuadrant) return;
+    setMoodSaving(true);
+    setMoodError('');
+    try {
+      await onSave?.({ quadrant: selectedQuadrant.id, word });
+      setSelectedWord(word);
+      setStep(3);
+    } catch {
+      setMoodError('心情尚未儲存，請確認打卡時段及連線後再試一次。');
+    } finally {
+      setMoodSaving(false);
     }
   };
 
@@ -204,12 +213,14 @@ const MoodStation = ({ student, onSave, onComplete, onClose }) => {
               <h2 className="text-4xl font-black text-white tracking-tighter">哪一個詞彙最像現在的你？</h2>
               <div className="w-24"></div>
             </div>
+            {moodError && <p role="alert" className="text-center text-xl font-bold text-white">{moodError}</p>}
             <div className="grid grid-cols-5 grid-rows-5 gap-3 flex-1 w-full min-h-0">
               {selectedQuadrant.words.map((word) => {
                 const [zh, en] = word.split('\n');
                 return (
                   <button
                     key={word}
+                    disabled={moodSaving}
                     onClick={() => selectWord(word)}
                     className="bg-white/15 hover:bg-white/35 border-2 border-white/30 text-white rounded-2xl p-1 flex flex-col items-center justify-center transition-all active:scale-95 shadow-sm h-full w-full"
                   >
@@ -250,7 +261,7 @@ const App = () => {
   const [students, setStudents] = useState(ORIGINAL_STUDENTS);
   const [classroomError, setClassroomError] = useState('');
   const [savingCheckin, setSavingCheckin] = useState(false);
-  const canRead = !isJg83 || Boolean(user);
+  const canRead = !isJg83 || Boolean(signedInUser);
   const [viewDate, setViewDate] = useState(new Date());
   const [printLayoutMode, setPrintLayoutMode] = useState('duo');
   const [selectedPrintStudents, setSelectedPrintStudents] = useState(() => students.map(s => s.id));
@@ -260,6 +271,13 @@ const App = () => {
   const fifthGrade = selectedAcademicYear === (isJg83 ? '115' : '114');
   const grade = fifthGrade ? '五年甲班' : '六年甲班';
   const getCohortYear = (date) => date.getFullYear() - 1911 - (date.getMonth() < 7 ? 1 : 0);
+  const canStudentCheckIn = (now) => {
+    const day = formatDate(viewDate);
+    return Boolean(signedInUser?.isAnonymous && recordedDates.includes(day) &&
+      formatDate(now) === day && Number(selectedAcademicYear) === getCohortYear(now) &&
+      now >= new Date(`${day}T07:00:00`) && now <= new Date(`${day}T17:30:00`));
+  };
+
   const handleYearChange = (year) => {
     setSelectedAcademicYear(year);
     const startYear = Number(year) + 1911;
@@ -341,7 +359,15 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
     const app = initializeApp(firebaseConfig);
     setDb(getFirestore(app));
     setAuth(getAuth(app));
-    const unsubscribe = onAuthStateChanged(getAuth(app), setSignedInUser);
+    const firebaseAuth = getAuth(app);
+    const unsubscribe = onAuthStateChanged(firebaseAuth, account => {
+      setSignedInUser(account);
+      if (isJg83 && !account && !firebaseAuth.currentUser) {
+        signInAnonymously(firebaseAuth)
+          .then(() => setClassroomError(''))
+          .catch(() => setClassroomError('學生模式連線失敗，請重新整理再試一次。'));
+      }
+    });
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => { unsubscribe(); clearInterval(timer); };
   }, []);
@@ -658,7 +684,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
 
   const submitCheckin = async (status = 'present') => {
     if (!db || !activeStudent || savingCheckin) return;
-    if (isJg83 && !user) return;
+    if (isJg83 && !user && !canStudentCheckIn(new Date())) return;
     const dateKey = formatDate(viewDate);
     const nowTime = new Date().toLocaleTimeString('zh-TW', { hour12: false });
     const prefix = selectedAcademicYear === '114' ? '' : `${selectedAcademicYear}_`;
@@ -752,7 +778,10 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
           student={moodModalStudent} 
           onSave={async (moodResult) => {
               const dateKey = formatDate(viewDate);
-              if (db && (!isJg83 || user)) {
+              if (isJg83 && !user && !canStudentCheckIn(new Date())) {
+                  throw new Error('打卡時段未開放。');
+              }
+              if (db) {
                   const prefix = selectedAcademicYear === '114' ? '' : `${selectedAcademicYear}_`;
                   const attColName = prefix ? `${prefix}attendance_${dateKey}` : `attendance_${dateKey}`;
                   await setDoc(doc(db, attColName, moodModalStudent.id), { mood: moodResult }, { merge: true });
@@ -1000,18 +1029,8 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                 <button onClick={async () => {
                   if (!user) { setShowLoginModal(true); return; }
                   await signOut(auth);
-                  if (isJg83) {
-                    setStudents([]);
-                    setAttendance({});
-                    setRecordedDates([]);
-                    setDisplayItems([]);
-                    setBroadcastData(null);
-                    setMonthlyStats({});
-                    setAnnouncementText('');
-                    setPrevTasks([]);
-                  }
                 }} className={`${isJg83 ? 'shrink-0 whitespace-nowrap' : 'ml-4'} px-4 py-2 rounded-xl text-xl font-bold flex items-center gap-2 transition-all ${user ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 hover:bg-sky-100 hover:text-sky-700'}`}>
-                  {user ? <Unlock size={24}/> : <Lock size={24}/>} {user ? '已解鎖：教師模式' : isJg83 ? '老師登入' : '學生模式 (點擊登入)'}
+                  {user ? <Unlock size={24}/> : <Lock size={24}/>} {user ? '已解鎖：教師模式' : '學生模式 (點擊登入)'}
                 </button>
                 <div className="flex items-center gap-2 bg-sky-50 px-4 py-2 rounded-2xl border border-sky-200 shadow-inner">
                   <select
@@ -1117,7 +1136,6 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
         )}
       </header>
 
-      {isJg83 && !user && <p className="p-4 text-center text-2xl font-bold text-sky-900">請由老師登入後開始打卡。</p>}
       {isJg83 && classroomError && !activeStudent && <p role="alert" className="text-center text-xl font-bold text-rose-700">{classroomError}</p>}
       <main className="flex flex-col lg:flex-row p-4 gap-2 print:hidden items-stretch pb-12">
         <div style={{ width: `${w1}%` }} className="bg-white rounded-[3rem] shadow-sm p-5 flex flex-col border border-sky-50 shrink-0">
@@ -1137,13 +1155,13 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
               return (
                 <button 
                   key={s.id} 
-                  disabled={!isPublished || (isJg83 && !user)}
+                  disabled={!isPublished || (isJg83 && !canRead)}
                   onClick={() => { 
                     const isToday = formatDate(viewDate) === formatDate(new Date());
                     const openDateTime = new Date(`${formatDate(viewDate)}T07:00:00`);
                     const closeDateTime = new Date(`${formatDate(viewDate)}T17:30:00`);
                     const isWithinTimeWindow = isToday && currentTime >= openDateTime && currentTime <= closeDateTime;
-                    const canCheckIn = isJg83 ? Boolean(user) : user || isWithinTimeWindow;
+                    const canCheckIn = user || (isJg83 ? canStudentCheckIn(currentTime) : isWithinTimeWindow);
                     const canDoMood = isToday || user;
 
                     if (!d?.mood && canCheckIn && canDoMood) {
@@ -1603,7 +1621,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                 const closeDateTime = new Date(`${targetDateStr}T17:30:00`);
                 
                 const isWithinTimeWindow = isToday && currentTime >= openDateTime && currentTime <= closeDateTime;
-                const canCheckIn = isJg83 ? Boolean(user) : user || isWithinTimeWindow;
+                const canCheckIn = user || (isJg83 ? canStudentCheckIn(currentTime) : isWithinTimeWindow);
 
                 return (
                   <div className="mt-8 border-t-4 border-slate-50 pt-8 shrink-0">
