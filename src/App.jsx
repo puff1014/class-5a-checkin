@@ -243,13 +243,11 @@ const App = () => {
   const [db, setDb] = useState(null);
   const [auth, setAuth] = useState(null);
   const [signedInUser, setSignedInUser] = useState(null);
-  const [classroomMode, setClassroomMode] = useState(false);
-  const teacherSession = isJg83 ? (isTeacher(signedInUser) ? signedInUser : null) : signedInUser;
-  const user = classroomMode ? null : teacherSession;
+  const user = isJg83 ? (isTeacher(signedInUser) ? signedInUser : null) : signedInUser;
   const [students, setStudents] = useState(ORIGINAL_STUDENTS);
   const [classroomError, setClassroomError] = useState('');
   const [savingCheckin, setSavingCheckin] = useState(false);
-  const canRead = !isJg83 || Boolean(teacherSession);
+  const canRead = !isJg83 || Boolean(user);
   const [viewDate, setViewDate] = useState(new Date());
   const [printLayoutMode, setPrintLayoutMode] = useState('duo');
   const [selectedPrintStudents, setSelectedPrintStudents] = useState(() => students.map(s => s.id));
@@ -259,10 +257,6 @@ const App = () => {
   const fifthGrade = selectedAcademicYear === (isJg83 ? '115' : '114');
   const grade = fifthGrade ? '五年甲班' : '六年甲班';
   const getCohortYear = (date) => date.getFullYear() - 1911 - (date.getMonth() < 7 ? 1 : 0);
-  const canOperateClassroom = Boolean(teacherSession && classroomMode &&
-    formatDate(viewDate) === formatDate(currentTime) &&
-    Number(selectedAcademicYear) === getCohortYear(currentTime));
-
   const handleYearChange = (year) => {
     setSelectedAcademicYear(year);
     const startYear = Number(year) + 1911;
@@ -273,16 +267,6 @@ const App = () => {
       setViewDate(getCohortYear(today) === Number(year) ? today : new Date(startYear, 7, 1));
       setIsEditing(false);
     }
-  };
-
-  const enterClassroom = () => {
-    const today = new Date();
-    handleYearChange(getCohortYear(today) >= 116 ? '116' : '115');
-    setViewDate(today);
-    setIsEditing(false);
-    setShowCalendarPicker(false);
-    setClassroomError('');
-    setClassroomMode(true);
   };
 
   const [isEditing, setIsEditing] = useState(false);
@@ -671,7 +655,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
 
   const submitCheckin = async (status = 'present') => {
     if (!db || !activeStudent || savingCheckin) return;
-    if (isJg83 && !user && !(canOperateClassroom && status === 'present')) return;
+    if (isJg83 && !user) return;
     const dateKey = formatDate(viewDate);
     const nowTime = new Date().toLocaleTimeString('zh-TW', { hour12: false });
     const prefix = selectedAcademicYear === '114' ? '' : `${selectedAcademicYear}_`;
@@ -722,7 +706,6 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
         setLoginError('請使用 83 屆老師帳號登入。');
         return;
       }
-      setClassroomMode(false);
       setShowLoginModal(false);
       setLoginEmail('');
       setLoginPwd('');
@@ -766,7 +749,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
           student={moodModalStudent} 
           onSave={async (moodResult) => {
               const dateKey = formatDate(viewDate);
-              if (db && (!isJg83 || user || canOperateClassroom)) {
+              if (db && (!isJg83 || user)) {
                   const prefix = selectedAcademicYear === '114' ? '' : `${selectedAcademicYear}_`;
                   const attColName = prefix ? `${prefix}attendance_${dateKey}` : `attendance_${dateKey}`;
                   await setDoc(doc(db, attColName, moodModalStudent.id), { mood: moodResult }, { merge: true });
@@ -1012,9 +995,8 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                 <h1 className="text-6xl font-black text-sky-900 leading-none">{fifthGrade ? '五甲' : '六甲'}航海日誌</h1>
                 <span className="text-lg font-bold text-slate-300">Ver {APP_VERSION}</span>
                 <button onClick={async () => {
-                  if (!teacherSession) { setShowLoginModal(true); return; }
+                  if (!user) { setShowLoginModal(true); return; }
                   await signOut(auth);
-                  setClassroomMode(false);
                   if (isJg83) {
                     setStudents([]);
                     setAttendance({});
@@ -1026,9 +1008,8 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                     setPrevTasks([]);
                   }
                 }} className={`ml-4 px-4 py-2 rounded-xl text-xl font-bold flex items-center gap-2 transition-all ${user ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 hover:bg-sky-100 hover:text-sky-700'}`}>
-                  {user ? <Unlock size={24}/> : <Lock size={24}/>} {classroomMode ? '結束教室打卡' : user ? '已解鎖：教師模式' : isJg83 ? '老師登入' : '學生模式 (點擊登入)'}
+                  {user ? <Unlock size={24}/> : <Lock size={24}/>} {user ? '已解鎖：教師模式' : isJg83 ? '老師登入' : '學生模式 (點擊登入)'}
                 </button>
-                {isJg83 && user && <button onClick={enterClassroom} className="rounded-xl bg-sky-700 px-4 py-2 text-xl font-bold text-white">開啟教室打卡</button>}
                 <div className="flex items-center gap-2 bg-sky-50 px-4 py-2 rounded-2xl border border-sky-200 shadow-inner">
                   <select
                     value={selectedAcademicYear}
@@ -1130,7 +1111,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
         )}
       </header>
 
-      {isJg83 && !teacherSession && <p className="p-4 text-center text-2xl font-bold text-sky-900">請由老師登入並開啟教室打卡。</p>}
+      {isJg83 && !user && <p className="p-4 text-center text-2xl font-bold text-sky-900">請由老師登入後開始打卡。</p>}
       {isJg83 && classroomError && !activeStudent && <p role="alert" className="text-center text-xl font-bold text-rose-700">{classroomError}</p>}
       <main className="flex flex-col lg:flex-row p-4 gap-2 print:hidden items-stretch pb-12">
         <div style={{ width: `${w1}%` }} className="bg-white rounded-[3rem] shadow-sm p-5 flex flex-col border border-sky-50 shrink-0">
@@ -1150,13 +1131,13 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
               return (
                 <button 
                   key={s.id} 
-                  disabled={!isPublished || (isJg83 && !user && !canOperateClassroom)}
+                  disabled={!isPublished || (isJg83 && !user)}
                   onClick={() => { 
                     const isToday = formatDate(viewDate) === formatDate(new Date());
                     const openDateTime = new Date(`${formatDate(viewDate)}T07:00:00`);
                     const closeDateTime = new Date(`${formatDate(viewDate)}T17:30:00`);
                     const isWithinTimeWindow = isToday && currentTime >= openDateTime && currentTime <= closeDateTime;
-                    const canCheckIn = isJg83 ? Boolean(user || (canOperateClassroom && isWithinTimeWindow)) : user || isWithinTimeWindow;
+                    const canCheckIn = isJg83 ? Boolean(user) : user || isWithinTimeWindow;
                     const canDoMood = isToday || user;
 
                     if (!d?.mood && canCheckIn && canDoMood) {
@@ -1169,7 +1150,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                   className={`min-h-[96px] rounded-[1.8rem] flex flex-col items-center justify-center transition-all border-b-8 active:border-b-0 relative overflow-hidden ${color}`}
                 >
                   {d?.mood && <span className="absolute top-2 right-3 text-3xl opacity-80" title="今日心情">{getMoodEmoji(d.mood.quadrant)}</span>}
-                  <span className="text-5xl font-black">{isJg83 && `${s.id}號 `}{maskName(s.name)}</span>
+                  <span className="text-5xl font-black">{maskName(s.name)}</span>
                   {d?.checkinTime && <span className={`text-2xl font-black mt-1 ${attStat === 'late' ? 'text-pink-700' : (attStat === 'on-time' ? 'text-emerald-500' : '')}`}>{textStatus}</span>}
                 </button>
               );
@@ -1616,7 +1597,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                 const closeDateTime = new Date(`${targetDateStr}T17:30:00`);
                 
                 const isWithinTimeWindow = isToday && currentTime >= openDateTime && currentTime <= closeDateTime;
-                const canCheckIn = isJg83 ? Boolean(user || (canOperateClassroom && isWithinTimeWindow)) : user || isWithinTimeWindow;
+                const canCheckIn = isJg83 ? Boolean(user) : user || isWithinTimeWindow;
 
                 return (
                   <div className="mt-8 border-t-4 border-slate-50 pt-8 shrink-0">
@@ -1628,7 +1609,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                         </span>
                       </div>
                     )}
-                    <div className={`grid ${classroomMode ? 'grid-cols-1' : 'grid-cols-3'} gap-6 h-28`}>
+                    <div className="grid grid-cols-3 gap-6 h-28">
                       <button 
                         disabled={!canCheckIn || savingCheckin}
                         onClick={() => submitCheckin('present')} 
@@ -1636,20 +1617,20 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                       >
                         確認打卡
                       </button>
-                      {!classroomMode && <button
+                      <button
                         disabled={!canCheckIn}
                         onClick={() => submitCheckin('sick')} 
                         className={`${canCheckIn ? 'bg-purple-400 hover:bg-purple-500 shadow-md active:scale-95' : 'bg-slate-300 cursor-not-allowed opacity-50'} text-white rounded-[2rem] text-4xl font-black transition-all`}
                       >
                         病假
-                      </button>}
-                      {!classroomMode && <button
+                      </button>
+                      <button
                         disabled={!canCheckIn}
                         onClick={() => submitCheckin('personal')} 
                         className={`${canCheckIn ? 'bg-orange-400 hover:bg-orange-500 shadow-md active:scale-95' : 'bg-slate-300 cursor-not-allowed opacity-50'} text-white rounded-[2rem] text-4xl font-black transition-all`}
                       >
                         事假
-                      </button>}
+                      </button>
                     </div>
                   </div>
                 );
