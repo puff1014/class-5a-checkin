@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebase/auth';
 import { getFirestore, collection, onSnapshot, doc, setDoc, serverTimestamp, getDocs, writeBatch, deleteField } from 'firebase/firestore';
@@ -138,14 +138,17 @@ const MoodStation = ({ student, onSave, onComplete, onClose }) => {
     }
   };
 
+  const completeRef = useRef(onComplete);
+
   useEffect(() => {
-    if (step === 3) {
-      const timer = setTimeout(() => {
-        onComplete();
-      }, 5000); 
-      return () => clearTimeout(timer);
-    }
-  }, [step, onComplete]);
+    completeRef.current = onComplete;
+  }, [onComplete]);
+
+  useEffect(() => {
+    if (step !== 3) return;
+    const timer = setTimeout(() => completeRef.current(), 5000);
+    return () => clearTimeout(timer);
+  }, [step]);
 
   const selectQuadrant = (q) => {
     setSelectedQuadrant(q);
@@ -987,13 +990,13 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
       )}
 
       <header className="bg-white border-b-2 border-sky-100 shadow-sm sticky top-0 z-[100] print:hidden">
-        <div className="px-8 py-4 flex items-center justify-between border-b border-sky-50">
+        <div className={`px-8 py-4 flex items-center justify-between border-b border-sky-50 ${isJg83 ? 'flex-wrap gap-x-8 gap-y-4' : ''}`}>
           <div className="flex items-center gap-6">
-            <Ship className="w-16 h-16 text-sky-600 animate-pulse" />
+            <Ship className="w-16 h-16 shrink-0 text-sky-600 animate-pulse" />
             <div className="flex flex-col">
-              <div className="flex items-baseline gap-4">
-                <h1 className="text-6xl font-black text-sky-900 leading-none">{fifthGrade ? '五甲' : '六甲'}航海日誌</h1>
-                <span className="text-lg font-bold text-slate-300">Ver {APP_VERSION}</span>
+              <div className={`flex gap-4 ${isJg83 ? 'flex-wrap items-center' : 'items-baseline'}`}>
+                <h1 className={`font-black text-sky-900 leading-none ${isJg83 ? 'text-4xl sm:text-5xl 2xl:text-6xl whitespace-nowrap shrink-0' : 'text-6xl'}`}>{fifthGrade ? '五甲' : '六甲'}航海日誌</h1>
+                {!isJg83 && <span className="text-lg font-bold text-slate-300">Ver {APP_VERSION}</span>}
                 <button onClick={async () => {
                   if (!user) { setShowLoginModal(true); return; }
                   await signOut(auth);
@@ -1007,7 +1010,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                     setAnnouncementText('');
                     setPrevTasks([]);
                   }
-                }} className={`ml-4 px-4 py-2 rounded-xl text-xl font-bold flex items-center gap-2 transition-all ${user ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 hover:bg-sky-100 hover:text-sky-700'}`}>
+                }} className={`${isJg83 ? 'shrink-0 whitespace-nowrap' : 'ml-4'} px-4 py-2 rounded-xl text-xl font-bold flex items-center gap-2 transition-all ${user ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 hover:bg-sky-100 hover:text-sky-700'}`}>
                   {user ? <Unlock size={24}/> : <Lock size={24}/>} {user ? '已解鎖：教師模式' : isJg83 ? '老師登入' : '學生模式 (點擊登入)'}
                 </button>
                 <div className="flex items-center gap-2 bg-sky-50 px-4 py-2 rounded-2xl border border-sky-200 shadow-inner">
@@ -1035,12 +1038,15 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                   </select>
                 </div>
               </div>
-              <p className="text-2xl font-normal text-sky-600/80 mt-2 tracking-[1.25em] font-serif italic whitespace-nowrap">學海無涯勤是岸</p>
+              <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <p className="text-2xl font-normal text-sky-600/80 tracking-[1.25em] font-serif italic whitespace-nowrap">學海無涯勤是岸</p>
+                {isJg83 && <span className="text-xs font-bold text-slate-500">Ver {APP_VERSION}</span>}
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-10">
+          <div className={`flex items-center ${isJg83 ? 'ml-auto flex-wrap gap-x-5 whitespace-nowrap' : 'gap-10'}`}>
             <span className="text-4xl font-bold text-slate-500">{currentTime.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' })}</span>
-            <span className="text-8xl font-mono font-black text-blue-700 drop-shadow-md">{currentTime.toLocaleTimeString('zh-TW', { hour12: false })}</span>
+            <span className="text-8xl font-mono font-black tabular-nums text-blue-700 drop-shadow-md">{currentTime.toLocaleTimeString('zh-TW', { hour12: false })}</span>
           </div>
         </div>
 
