@@ -12,25 +12,32 @@ function groupIssues(issues) {
   return [...groups];
 }
 
+function canSharePage(issues) {
+  const rows = groupIssues(issues).reduce((total, [, items]) => total + Math.ceil(items.length / 3), 0);
+  return issues.length <= 24 && rows <= 9;
+}
+
 function Signature() {
   return <div className="voyage-signature">家長簽章 <span /></div>;
 }
 
-function StudentReport({ student, stats = {}, period, paired }) {
+function StudentReport({ student, stats = {}, period }) {
   const groups = groupIssues(stats.issues ?? []);
   return (
-    <table className={`voyage-print-table${paired ? ' voyage-paired' : ''}`}>
+    <table className="voyage-print-table">
       <thead>
         <tr><th>
-          <div className="voyage-print-name">{student.name}　生活與學習表現紀錄</div>
-          <div className="voyage-print-period">統計期間　{period}</div>
+          <div className="voyage-print-heading">
+            <div className="voyage-print-name">{student.name}　生活與學習表現紀錄</div>
+            <div className="voyage-print-period">統計期間　{period}</div>
+                  </div>
         </th></tr>
       </thead>
       <tbody>
-        <tr><td className="voyage-print-summary">
-          <div>出席　準時 {stats.onTime ?? 0} 天／遲到 {stats.late ?? 0} 天／請假 {(stats.sick ?? 0) + (stats.personal ?? 0)} 天</div>
-          <div>繳交　齊全 {stats.fullDoneDays ?? 0} 天／遲交 {stats.lateDays ?? 0} 天／缺交 {stats.missingDays ?? 0} 天</div>
-        </td></tr>
+        <tr><td><div className="voyage-print-summary">
+          <div><strong>出席狀況</strong>準時 {stats.onTime ?? 0} 天／遲到 {stats.late ?? 0} 天／請假 {(stats.sick ?? 0) + (stats.personal ?? 0)} 天</div>
+          <div><strong>作業繳交</strong>齊全 {stats.fullDoneDays ?? 0} 天／遲交 {stats.lateDays ?? 0} 天／缺交 {stats.missingDays ?? 0} 天</div>
+        </div><h3 className="voyage-homework-title">待補作業</h3></td></tr>
       </tbody>
       {groups.map(([date, issues], groupIndex) => (
         <tbody className="voyage-print-date-group" key={date}>
@@ -66,7 +73,7 @@ export default function OriginalPrintReport({ students, stats, start, end, layou
   const pages = [];
   let pair = [];
   for (const student of students) {
-    if (layout === 'single' || (stats[student.id]?.issues?.length ?? 0) > 30) {
+    if (layout === 'single' || !canSharePage(stats[student.id]?.issues ?? [])) {
       if (pair.length) pages.push(pair);
       pair = [];
       pages.push([student]);
@@ -83,16 +90,22 @@ export default function OriginalPrintReport({ students, stats, start, end, layou
   const period = `${start.replaceAll('-', '/')} ～ ${end.replaceAll('-', '/')}`;
   return (
     <div className="hidden print:block voyage-print-report">
-      {pages.map(page => (
-        <section className="voyage-print-page" key={page[0].id}>
-          {page.map((student, index) => (
-            <React.Fragment key={student.id}>
-              {index > 0 && <div className="voyage-cutline">裁切線</div>}
-              <StudentReport student={student} stats={stats[student.id]} period={period} paired={page.length === 2} />
-            </React.Fragment>
-          ))}
-        </section>
-      ))}
+      {pages.map(page => {
+        const paired = page.length === 2;
+        const balanced = paired && page.every(student => (stats[student.id]?.issues?.length ?? 0) <= 12);
+        return (
+          <section className={balanced ? 'voyage-print-page voyage-duo-page' : 'voyage-print-page'} key={page[0].id}>
+            {page.map((student, index) => (
+              <React.Fragment key={student.id}>
+                {index > 0 && <div className="voyage-cutline">裁切線</div>}
+                <div className={paired ? 'voyage-print-card voyage-paired' : 'voyage-print-card'}>
+                  <StudentReport student={student} stats={stats[student.id]} period={period} />
+                </div>
+              </React.Fragment>
+            ))}
+          </section>
+        );
+      })}
     </div>
   );
 }
