@@ -4,6 +4,8 @@ import { getAuth, signInAnonymously, signInWithEmailAndPassword, onAuthStateChan
 import { getFirestore, collection, onSnapshot, doc, setDoc, serverTimestamp, getDocs, writeBatch, deleteField } from 'firebase/firestore';
 import { Ship, ScrollText, ChevronLeft, ChevronRight, XCircle, Clock, UserCheck, Plus, Minus, Trash2, LayoutDashboard, Calendar, Trophy, XOctagon, CheckCircle2, Smile, Lock, Unlock, ArrowUp, ArrowDown, Printer, UserMinus, Type, GripVertical, Edit3, AlertTriangle, History, CalendarDays, Anchor, X, Megaphone, BellRing, Cloud, Sun, Zap, Leaf, CheckCircle, ArrowLeft, BatteryFull, BatteryLow, Frown, Radar, DownloadCloud } from 'lucide-react';
 
+import OriginalPrintReport from './OriginalPrintReport';
+
 const APP_VERSION = "V22.0.5_Sync_Fixed_Edition";
 const site = import.meta.env.VITE_CLASS_SITE ?? 'original';
 if (!['original', 'jg83'].includes(site)) {
@@ -1027,19 +1029,21 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
       )}
 
       <header className="bg-white border-b-2 border-sky-100 shadow-sm sticky top-0 z-[100] print:hidden">
-        <div className={`px-8 py-4 flex items-center justify-between border-b border-sky-50 ${isJg83 ? 'flex-wrap gap-x-8 gap-y-4' : ''}`}>
-          <div className="flex items-center gap-6">
+        <div className="px-8 py-4 flex items-center justify-between border-b border-sky-50 flex-wrap gap-x-8 gap-y-4">
+          <div className="flex items-center gap-3 sm:gap-6 min-w-0">
             <Ship className="w-16 h-16 shrink-0 text-sky-600 animate-pulse" />
-            <div className="flex flex-col">
-              <div className={`flex gap-4 ${isJg83 ? 'flex-wrap items-center' : 'items-baseline'}`}>
-                <h1 className={`font-black text-sky-900 leading-none ${isJg83 ? 'text-4xl sm:text-5xl 2xl:text-6xl whitespace-nowrap shrink-0' : 'text-6xl'}`}>{fifthGrade ? '五甲' : '六甲'}航海日誌</h1>
-                {!isJg83 && <span className="text-lg font-bold text-slate-300">Ver {APP_VERSION}</span>}
-                <button onClick={async () => {
-                  if (!user) { setShowLoginModal(true); return; }
-                  await signOut(auth);
-                }} className={`${isJg83 ? 'shrink-0 whitespace-nowrap' : 'ml-4'} px-4 py-2 rounded-xl text-xl font-bold flex items-center gap-2 transition-all ${user ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 hover:bg-sky-100 hover:text-sky-700'}`}>
-                  {user ? <Unlock size={24}/> : <Lock size={24}/>} {user ? '已解鎖：教師模式' : '學生模式 (點擊登入)'}
-                </button>
+            <div className="flex flex-col min-w-0">
+              <div className="flex flex-wrap items-center gap-4">
+                <h1 className={`font-black text-sky-900 leading-none sm:text-5xl 2xl:text-6xl whitespace-nowrap shrink-0 ${isJg83 ? 'text-4xl' : 'text-3xl'}`}>{fifthGrade ? '五甲' : '六甲'}航海日誌</h1>
+                <div className="flex shrink-0 flex-col items-start gap-1">
+                  <button onClick={async () => {
+                    if (!user) { setShowLoginModal(true); return; }
+                    await signOut(auth);
+                  }} className={`whitespace-nowrap px-4 py-2 rounded-xl text-xl font-bold flex items-center gap-2 transition-all ${user ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 hover:bg-sky-100 hover:text-sky-700'}`}>
+                    {user ? <Unlock size={24}/> : <Lock size={24}/>} {user ? (isJg83 ? '已解鎖：教師模式' : '教師模式') : '學生模式 (點擊登入)'}
+                  </button>
+                  {!isJg83 && <span className="text-xs font-bold text-slate-500">Ver {APP_VERSION}</span>}
+                </div>
                 <div className="flex items-center gap-2 bg-sky-50 px-4 py-2 rounded-2xl border border-sky-200 shadow-inner">
                   <select
                     value={selectedAcademicYear}
@@ -1066,12 +1070,12 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                 </div>
               </div>
               <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <p className="text-2xl font-normal text-sky-600/80 tracking-[1.25em] font-serif italic whitespace-nowrap">學海無涯勤是岸</p>
+                <p className={`text-2xl font-normal text-sky-600/80 font-serif italic whitespace-nowrap ${isJg83 ? 'tracking-[1.25em]' : 'tracking-[0.3em] sm:tracking-[1.25em]'}`}>學海無涯勤是岸</p>
                 {isJg83 && <span className="text-xs font-bold text-slate-500">Ver {APP_VERSION}</span>}
               </div>
             </div>
           </div>
-          <div className={`flex items-center ${isJg83 ? 'ml-auto flex-wrap gap-x-5 whitespace-nowrap' : 'gap-10'}`}>
+          <div className="flex items-center ml-auto flex-wrap gap-x-5 whitespace-nowrap">
             <span className="text-4xl font-bold text-slate-500">{currentTime.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' })}</span>
             <span className="text-8xl font-mono font-black tabular-nums text-blue-700 drop-shadow-md">{currentTime.toLocaleTimeString('zh-TW', { hour12: false })}</span>
           </div>
@@ -1671,8 +1675,16 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
           </div>
         );
       })()}
-      {/* 專屬 A4 列印排版引擎 (字體固定 12px、30項自動分流獨立滿版) */}
-      <div className="hidden print:block bg-white text-black font-sans p-0 m-0">
+      {!isJg83 && (
+        <OriginalPrintReport
+          students={students.filter(student => selectedPrintStudents.includes(student.id))}
+          stats={monthlyStats}
+          start={reportStart}
+          end={reportEnd}
+          layout={printLayoutMode}
+        />
+      )}
+      {isJg83 && <div className="hidden print:block bg-white text-black font-sans p-0 m-0">
         <style dangerouslySetInnerHTML={{ __html: `
           @page {
             size: A4 portrait;
@@ -1892,7 +1904,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
             );
           });
         })()}
-      </div>
+      </div>}
     </div>
   );
 };

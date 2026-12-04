@@ -1,0 +1,109 @@
+@page {
+  size: A4 portrait;
+  margin: 6mm 10mm;
+}
+
+@media print {
+  .voyage-print-report {
+    background: white;
+    color: #111;
+    font: 12pt/1.25 sans-serif;
+  }
+
+  .voyage-print-page + .voyage-print-page {
+    break-before: page;
+  }
+
+  .voyage-print-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  .voyage-print-table thead {
+    display: table-header-group;
+    break-inside: avoid;
+  }
+
+  .voyage-print-table th {
+    border-top: 2pt solid #222;
+    border-bottom: 1pt solid #666;
+    padding: 2mm 0;
+    text-align: left;
+  }
+
+  .voyage-print-name {
+    font-size: 15pt;
+    font-weight: 700;
+  }
+
+  .voyage-print-period,
+  .voyage-print-summary {
+    font-size: 10pt;
+  }
+
+  .voyage-print-summary {
+    padding: 2mm 0;
+  }
+
+  .voyage-print-date-group,
+  .voyage-print-table tr,
+  .voyage-paired {
+    break-inside: avoid;
+  }
+
+  .voyage-print-date {
+    border-top: 0.5pt solid #999;
+    padding: 1.2mm 0 0.6mm;
+    font-weight: 700;
+  }
+
+  .voyage-print-issues {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 3mm;
+    padding: 0 0 1.2mm;
+  }
+
+  .voyage-print-issue {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.4mm;
+    overflow-wrap: anywhere;
+  }
+
+  .voyage-print-checkbox {
+    flex: 0 0 3mm;
+    height: 3mm;
+    margin-top: 0.9mm;
+    border: 1pt solid #333;
+  }
+
+  .voyage-signature {
+    display: flex;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 2mm;
+    border-top: 0.5pt solid #999;
+    margin-top: 2mm;
+    padding-top: 2mm;
+    font-weight: 700;
+  }
+
+  .voyage-signature span {
+    width: 52mm;
+    border-bottom: 0.75pt solid #333;
+  }
+
+  .voyage-no-issues {
+    padding: 4mm 0;
+  }
+
+  .voyage-cutline {
+    margin: 5mm 0;
+    border-top: 0.75pt dashed #999;
+    text-align: center;
+    font-size: 9pt;
+    break-after: avoid;
+  }
+}
