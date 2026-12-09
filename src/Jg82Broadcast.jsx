@@ -1,0 +1,316 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Megaphone, X } from 'lucide-react';
+import './jg82Broadcast.css';
+
+const WIDTH = 1600;
+const HEIGHT = 900;
+const THEMES = [
+  ['白底', '#ffffff', '#263449'],
+  ['黃底', '#facc15', '#302000'],
+  ['紅底', '#e11d48', '#ffffff'],
+  ['綠底', '#059669', '#ffffff'],
+  ['藍底', '#2563eb', '#ffffff'],
+  ['深色底', '#111827', '#facc15'],
+];
+const FONTS = [
+  ['微軟正黑體', '"Microsoft JhengHei", "Noto Sans CJK TC", sans-serif'],
+  ['標楷體', '"DFKai-SB", "BiauKai", serif'],
+  ['新細明體', 'PMingLiU, serif'],
+  ['思源黑體', '"Noto Sans TC", "Noto Sans CJK TC", sans-serif'],
+  ['思源宋體', '"Noto Serif TC", "Noto Serif CJK TC", serif'],
+  ['粉圓體', '"jf open huninn", "Noto Sans CJK TC", sans-serif'],
+];
+const COLORS = [
+  ['紅', '#ef4444'], ['橙', '#f97316'], ['黃', '#eab308'], ['綠', '#22c55e'],
+  ['藍', '#3b82f6'], ['靛', '#6366f1'], ['紫', '#a855f7'], ['黑', '#111827'],
+  ['灰', '#6b7280'], ['白', '#ffffff'],
+];
+const PREFS_KEY = 'jg82-checkin-broadcast-prefs';
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function readPreferences() {
+  try {
+    return JSON.parse(localStorage.getItem(PREFS_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function validIndex(value, items) {
+  return Number.isInteger(value) && items[value] ? value : 0;
+}
+
+function fontSize(value) {
+  return Number.isFinite(value) ? Math.min(150, Math.max(30, value)) : 80;
+}
+
+// Copy only supported formatting into a new DOM tree. Never render stored markup directly.
+function safeMarkup(html) {
+  const source = document.createElement('template');
+  source.innerHTML = typeof html === 'string' ? html : '';
+  const result = document.createElement('div');
+  const tags = ['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'DIV', 'P', 'SPAN', 'FONT'];
+  const discard = ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'TEMPLATE', 'SVG', 'MATH'];
+  function copy(node, parent) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      parent.append(document.createTextNode(node.textContent));
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE || discard.includes(node.tagName)) return;
+    const tag = node.tagName;
+    const element = tags.includes(tag) ? document.createElement(tag === 'FONT' ? 'span' : tag) : parent;
+    if (element !== parent) {
+      const color = node.style.color || node.getAttribute('color');
+      const align = node.style.textAlign || node.getAttribute('align');
+      if (color && (/^#[0-9a-f]{3,8}$/i.test(color) || /^rgba?\([\d., %]+\)$/.test(color))) {
+        element.style.color = color;
+      }
+      if (['left', 'center', 'right'].includes(align)) element.style.textAlign = align;
+      const size = Number.parseInt(node.style.fontSize, 10);
+      if (/^\d+px$/.test(node.style.fontSize) && size >= 30 && size <= 150) element.style.fontSize = node.style.fontSize;
+      const face = node.style.fontFamily || node.getAttribute('face') || '';
+      const knownFont = FONTS.find(([, family]) => family.replaceAll('"', '') === face.replaceAll('"', ''));
+      if (knownFont) element.style.fontFamily = knownFont[1];
+      if (node.style.fontWeight === 'bold') element.style.fontWeight = 'bold';
+      if (node.style.fontStyle === 'italic') element.style.fontStyle = 'italic';
+      if (node.style.textDecorationLine === 'underline') element.style.textDecorationLine = 'underline';
+      parent.append(element);
+    }
+    node.childNodes.forEach(child => copy(child, element));
+  }
+  source.content.childNodes.forEach(node => copy(node, result));
+  return result.innerHTML;
+}
+
+function Stage({ theme, font, size, children, acknowledge }) {
+  const stage = useRef(null);
+  const [scale, setScale] = useState(0);
+  useLayoutEffect(() => {
+    const node = stage.current;
+    const fit = () => setScale(Math.min(node.clientWidth / WIDTH, node.clientHeight / HEIGHT));
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const [, background, color] = THEMES[validIndex(theme, THEMES)];
+  return (
+    <div className="jg82-bc-stage" ref={stage}>
+      <div className="jg82-bc-canvas" style={{
+        background, color, fontSize: fontSize(size), fontFamily: FONTS[validIndex(font, FONTS)][1],
+        transform: `translate(-50%, -50%) scale(${scale})`,
+      }}>
+        {children}
+        {acknowledge
+          ? <button className="jg82-bc-ack" onClick={acknowledge}>我知道了</button>
+          : <span className="jg82-bc-ack" aria-hidden="true">我知道了</span>}
+      </div>
+    </div>
+  );
+}
+
+export function Jg82BroadcastNotice({ broadcast, onDismiss }) {
+  const { theme, font, size, html } = broadcast.richMessage;
+  const content = safeMarkup(html);
+  return (
+    <div className="jg82-bc-overlay jg82-bc-notice print:hidden" role="dialog" aria-modal="true" aria-label="全班廣播">
+      <Stage theme={theme} font={font} size={size} acknowledge={onDismiss}>
+        <div className="jg82-bc-content" dangerouslySetInnerHTML={{ __html: content }} />
+      </Stage>
+    </div>
+  );
+}
+
+export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecall, onClose }) {
+  const [preferences] = useState(readPreferences);
+  const [theme, setTheme] = useState(validIndex(preferences.theme, THEMES));
+  const [font, setFont] = useState(validIndex(preferences.font, FONTS));
+  const [size, setSize] = useState(fontSize(preferences.size));
+  const [color, setColor] = useState(HEX.test(preferences.color) ? preferences.color : '#111827');
+  const [recent, setRecent] = useState(Array.isArray(preferences.recent)
+    ? preferences.recent.filter(value => HEX.test(value)).slice(0, 8) : []);
+  const [showRecent, setShowRecent] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [html, setHtml] = useState(() => safeMarkup(draft));
+  const [message, setMessage] = useState('');
+  const [overflow, setOverflow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const editor = useRef(null);
+  const preview = useRef(null);
+  const selection = useRef(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ theme, font, size, color, recent }));
+    } catch {
+      // The editor also works with storage disabled.
+    }
+  }, [theme, font, size, color, recent]);
+
+  function rememberSelection() {
+    const current = window.getSelection();
+    if (current?.rangeCount && editor.current?.contains(current.getRangeAt(0).commonAncestorContainer)) {
+      selection.current = current.getRangeAt(0).cloneRange();
+    }
+  }
+
+  useEffect(() => {
+    editor.current.innerHTML = html;
+    setMessage(editor.current.innerText.trim());
+    document.addEventListener('selectionchange', rememberSelection);
+    return () => document.removeEventListener('selectionchange', rememberSelection);
+  }, []);
+
+  useLayoutEffect(() => {
+    const node = preview.current;
+    const measure = () => setOverflow(node.scrollHeight > node.clientHeight + 2);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [html, font, size]);
+
+  function sync() {
+    const content = safeMarkup(editor.current.innerHTML);
+    setHtml(content);
+    setMessage(editor.current.innerText.trim());
+    onDraft(content);
+    rememberSelection();
+  }
+
+  function command(name, value = null, selectedSize) {
+    const node = editor.current;
+    node.focus();
+    if (selection.current && node.contains(selection.current.commonAncestorContainer)) {
+      const current = window.getSelection();
+      current.removeAllRanges();
+      current.addRange(selection.current);
+    }
+    document.execCommand(name, false, value);
+    if (name === 'fontSize') {
+      node.querySelectorAll('font[size="7"]').forEach(element => {
+        element.removeAttribute('size');
+        element.style.fontSize = selectedSize + 'px';
+      });
+    }
+    sync();
+  }
+
+  function changeSize(change) {
+    const range = selection.current;
+    if (range && !range.collapsed && editor.current.contains(range.commonAncestorContainer)) {
+      const start = range.startContainer;
+      const element = start.nodeType === Node.ELEMENT_NODE ? start : start.parentElement;
+      const currentSize = Number.parseFloat(getComputedStyle(element).fontSize);
+      command('fontSize', '7', fontSize(currentSize + change));
+    } else {
+      setSize(fontSize(size + change));
+    }
+  }
+
+  function changeFont(index) {
+    if (selection.current && !selection.current.collapsed) command('fontName', FONTS[index][1]);
+    else setFont(index);
+  }
+
+  function applyColor(value) {
+    if (!HEX.test(value)) return;
+    command('foreColor', value);
+    setColor(value);
+    setRecent(colors => [value, ...colors.filter(item => item !== value)].slice(0, 8));
+  }
+
+  async function submit(recall) {
+    if (busy || (!recall && (!message || overflow))) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (recall) await onRecall();
+      else await onPublish(message, { version: 1, html, font, size, theme });
+      onClose();
+    } catch {
+      setError(recall ? '無法收回廣播，請再試一次。' : '無法發布廣播，請再試一次。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="jg82-bc-overlay print:hidden">
+      <section className="jg82-bc-dialog" role="dialog" aria-modal="true" aria-labelledby="jg82-bc-title"
+        onKeyDown={event => { if (event.key === 'Escape' && !busy) onClose(); }}>
+        <div className="jg82-bc-top">
+          <h2 id="jg82-bc-title"><Megaphone /> 全域廣播控制台</h2>
+          <div className="jg82-bc-controls">
+            {THEMES.map(([label, bg, fg], index) => (
+              <button key={label} className="jg82-bc-theme" aria-label={label} aria-pressed={index === theme}
+                onClick={() => setTheme(index)} style={{ background: bg, color: fg }}>A</button>
+            ))}
+            <button className="jg82-bc-publish" disabled={busy || !message || overflow} onClick={() => submit(false)}>發布廣播</button>
+            <button disabled={busy} onClick={() => submit(true)}>收回並清除</button>
+            <button aria-label="關閉廣播" disabled={busy} onClick={onClose}><X size={20} /></button>
+          </div>
+        </div>
+        {!expanded && (
+          <div className="jg82-bc-toolbar" role="toolbar" aria-label="廣播文字格式"
+            onMouseDown={event => { if (event.target.closest('button')) event.preventDefault(); }}>
+            <select aria-label="字型" value={font} onChange={event => changeFont(Number(event.target.value))}>
+              {FONTS.map(([label], index) => <option key={label} value={index}>{label}</option>)}
+            </select>
+            <button aria-label="縮小字級" onClick={() => changeSize(-10)}>−</button>
+            <output aria-label="字級">{size}</output>
+            <button aria-label="放大字級" onClick={() => changeSize(10)}>＋</button>
+            <button aria-label="粗體" onClick={() => command('bold')}><b>B</b></button>
+            <button aria-label="斜體" onClick={() => command('italic')}><i>I</i></button>
+            <button aria-label="底線" onClick={() => command('underline')}><u>U</u></button>
+            <div className="jg82-bc-swatches">
+              {COLORS.map(([label, value]) => (
+                <button className="jg82-bc-swatch" key={value} aria-label={label + '色'} title={label + '色'}
+                  style={{ backgroundColor: value }} onClick={() => applyColor(value)} />
+              ))}
+            </div>
+            <input aria-label="自訂顏色" type="color" value={color} onChange={event => applyColor(event.target.value)} />
+            <div className="jg82-bc-recent">
+              <button aria-expanded={showRecent} onClick={() => setShowRecent(open => !open)}>最近用色</button>
+              {showRecent && <div className="jg82-bc-recent-panel">
+                {recent.length ? recent.map(value => (
+                  <button className="jg82-bc-swatch" key={value} aria-label={value} style={{ backgroundColor: value }}
+                    onClick={() => { applyColor(value); setShowRecent(false); }} />
+                )) : <span>尚無最近用色</span>}
+              </div>}
+            </div>
+            <button onClick={() => command('foreColor', THEMES[theme][2])}>預設色</button>
+            <button onClick={() => command('justifyLeft')}>靠左</button>
+            <button onClick={() => command('justifyCenter')}>置中</button>
+            <button onClick={() => command('justifyRight')}>靠右</button>
+            <button onClick={() => command('removeFormat')}>清除格式</button>
+          </div>
+        )}
+        <div className={expanded ? 'jg82-bc-columns expanded' : 'jg82-bc-columns'}>
+          <div className="jg82-bc-panel jg82-bc-edit">
+            <div className="jg82-bc-label">廣播文字編輯</div>
+            <Stage theme={theme} font={font} size={size}>
+              <div ref={editor} className="jg82-bc-content" role="textbox" aria-label="廣播文字編輯"
+                aria-multiline="true" contentEditable onInput={sync}
+                data-placeholder="請輸入要廣播給全班的任務或提醒…"
+                onPaste={event => { event.preventDefault(); command('insertText', event.clipboardData.getData('text/plain')); }}
+                onDrop={event => event.preventDefault()} />
+            </Stage>
+          </div>
+          <div className="jg82-bc-panel jg82-bc-preview">
+            <div className="jg82-bc-label">學生端即時預覽
+              <button aria-expanded={expanded} onClick={() => setExpanded(current => !current)}>{expanded ? '返回編輯' : '放大預覽'}</button>
+            </div>
+            <Stage theme={theme} font={font} size={size}>
+              <div ref={preview} className="jg82-bc-content" dangerouslySetInnerHTML={{ __html: html }} />
+            </Stage>
+          </div>
+        </div>
+        <div role="status" className={overflow || error ? 'jg82-bc-status bad' : 'jg82-bc-status'}>
+          {error || (overflow ? '內容超出單一畫面，請減少文字或調整字級' : message ? '目前內容可完整顯示於單一畫面' : '請輸入廣播內容')}
+        </div>
+      </section>
+    </div>
+  );
+}

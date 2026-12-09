@@ -5,6 +5,8 @@ import { getFirestore, collection, onSnapshot, doc, setDoc, serverTimestamp, get
 import { Ship, ScrollText, ChevronLeft, ChevronRight, XCircle, Clock, UserCheck, Plus, Minus, Trash2, LayoutDashboard, Calendar, Trophy, XOctagon, CheckCircle2, Smile, Lock, Unlock, ArrowUp, ArrowDown, Printer, UserMinus, Type, GripVertical, Edit3, AlertTriangle, History, CalendarDays, Anchor, X, Megaphone, BellRing, Cloud, Sun, Zap, Leaf, CheckCircle, ArrowLeft, BatteryFull, BatteryLow, Frown, Radar, DownloadCloud } from 'lucide-react';
 
 import OriginalPrintReport from './OriginalPrintReport';
+import './jg82Header.css';
+import Jg82BroadcastEditor, { Jg82BroadcastNotice } from './Jg82Broadcast';
 
 const APP_VERSION = "V22.0.5_Sync_Fixed_Edition";
 const site = import.meta.env.VITE_CLASS_SITE ?? 'original';
@@ -337,6 +339,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
   const [dismissedBroadcastTime, setDismissedBroadcastTime] = useState(null);
   const [showBroadcastEditor, setShowBroadcastEditor] = useState(false);
   const [broadcastInput, setBroadcastInput] = useState("");
+  const [jg82BroadcastDraft, setJg82BroadcastDraft] = useState("");
   const [bcBgColor, setBcBgColor] = useState("bg-white");
   const [bcTextColor, setBcTextColor] = useState("text-slate-800");
   const [bcFontSize, setBcFontSize] = useState(80);
@@ -780,6 +783,11 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
 
   const isPublished = recordedDates.includes(formatDate(viewDate));
 
+  const openCalendar = () => {
+    setPickerDate(new Date(viewDate));
+    setShowCalendarPicker(!showCalendarPicker);
+  };
+
   return (
     <div className="min-h-screen bg-[#F0F9FF] flex flex-col font-sans select-text overflow-x-hidden">
       
@@ -827,6 +835,12 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
           }
           
           if (!isBroadcastVisible) return null;
+          if (!isJg83 && broadcastData.richMessage?.version === 1) {
+            return <Jg82BroadcastNotice broadcast={broadcastData} onDismiss={() => {
+              setDismissedBroadcastTime((broadcastData.timestamp?.seconds || "") + "_" + broadcastData.message);
+            }} />;
+          }
+
           
           return (
             <div className="fixed inset-0 bg-slate-900/90 backdrop-blur-xl z-[9999] flex items-center justify-center p-4 md:p-8 animate-in fade-in zoom-in duration-300 print:hidden">
@@ -921,7 +935,27 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
         </div>
       )}
 
-      {showBroadcastEditor && user && (
+      {showBroadcastEditor && user && !isJg83 && (
+        <Jg82BroadcastEditor
+          draft={jg82BroadcastDraft}
+          onDraft={setJg82BroadcastDraft}
+          onClose={() => setShowBroadcastEditor(false)}
+          onPublish={async (message, richMessage) => {
+            await setDoc(doc(db, "broadcasts", "current"), {
+              message,
+              richMessage,
+              timestamp: serverTimestamp(),
+              active: true,
+            });
+          }}
+          onRecall={async () => {
+            await setDoc(doc(db, "broadcasts", "current"), { active: false }, { merge: true });
+            setJg82BroadcastDraft("");
+          }}
+        />
+      )}
+
+      {showBroadcastEditor && user && isJg83 && (
         <div className="fixed inset-0 bg-sky-900/90 backdrop-blur-md z-[10000] flex items-center justify-center p-4 animate-in fade-in print:hidden">
           <div className="bg-white rounded-[3rem] shadow-2xl p-10 w-full max-w-5xl border-8 border-sky-200 relative zoom-in-95 flex flex-col max-h-[95vh]">
             <button onClick={() => setShowBroadcastEditor(false)} className="absolute top-6 right-6 p-3 text-slate-400 hover:text-red-500 bg-slate-100 hover:bg-red-50 rounded-full transition-colors"><X size={32}/></button>
@@ -1029,6 +1063,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
       )}
 
       <header className="bg-white border-b-2 border-sky-100 shadow-sm sticky top-0 z-[100] print:hidden">
+        {isJg83 ? (
         <div className="px-8 py-4 flex items-center justify-between border-b border-sky-50 flex-wrap gap-x-8 gap-y-4">
           <div className="flex items-center gap-3 sm:gap-6 min-w-0">
             <Ship className="w-16 h-16 shrink-0 text-sky-600 animate-pulse" />
@@ -1081,17 +1116,62 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
           </div>
         </div>
 
-        <div className="px-8 py-3 flex items-center justify-between bg-sky-50/40">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 bg-sky-100/50 px-4 py-1.5 rounded-2xl border border-sky-200 shadow-inner">
-              <span className="font-bold text-sky-800 text-2xl">航行月：</span>
-              <select value={activeStatMonth} onChange={(e) => setActiveStatMonth(e.target.value)} className="bg-white border-2 border-sky-300 text-sky-700 rounded-xl px-2 py-1 font-black text-xl outline-none cursor-pointer hover:bg-sky-50 transition-colors">
-                {["8月", "9月", "10月", "11月", "12月", "1月", "2月", "3月", "4月", "5月", "6月", "7月"].map(m => <option key={m} value={m}>{m}</option>)}
+        ) : (
+          <>
+            <div className="jg82-top">
+              <div className="jg82-brand">
+                <div className="jg82-brandmark">
+                  <svg className="jg82-sailboat" viewBox="0 0 64 64" aria-hidden="true">
+                    <path d="M33 5v36" stroke="#155179" strokeWidth="2.5" strokeLinecap="round"/>
+                    <path d="M34 6h17l-5 5 5 5H34z" fill="#eab84d"/>
+                    <path d="M29 14 12 37h17z" fill="#2a83be"/>
+                    <path d="m37 19 13 18H37z" fill="#85c7e5"/>
+                    <path d="M8 40h48l-7 12H17z" fill="#126995"/>
+                    <path d="M5 53c4 0 5-3 9-3s5 3 9 3 5-3 9-3 5 3 9 3 5-3 9-3 5 3 9 3M11 59c4 0 5-2 9-2s5 2 9 2 5-2 9-2 5 2 9 2 5-2 9-2" fill="none" stroke="#2cae9b" strokeWidth="2.6" strokeLinecap="round"/>
+                  </svg>
+                  <small className="jg82-version">{APP_VERSION.split('_')[0].replace(/^V/i, '')}</small>
+                </div>
+                <div className="jg82-brand-text">
+                  <h1>航海日誌 <span>JG82 六甲</span></h1>
+                  <p className="jg82-motto">書山有路勤為徑，學海無涯苦作舟</p>
+                </div>
+              </div>
+              <div className="jg82-settings">
+                <div className="jg82-mode">
+                  <button onClick={async () => {
+                    if (!user) { setShowLoginModal(true); return; }
+                    await signOut(auth);
+                  }} className={user ? 'jg82-teacher' : ''}>
+                    {user ? <Unlock size={23}/> : <Lock size={23}/>}
+                    {user ? '教師模式' : '學生模式（點擊登入）'}
+                  </button>
+                </div>
+                <select aria-label="學年度" value={selectedAcademicYear} onChange={e => handleYearChange(e.target.value)}>
+                  {(getCurrentAcademicYear() === '115' ? ['115', '114'] : ['114', '115']).map(year => (
+                    <option key={year} value={year}>{year}學年度（{year === '115' ? '六' : '五'}年級）</option>
+                  ))}
+                </select>
+              </div>
+              <div className="jg82-clock">
+                <span>{currentTime.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' })}</span>
+                <time>{currentTime.toLocaleTimeString('zh-TW', { hour12: false })}</time>
+              </div>
+            </div>
+            <div className="jg82-stripe" aria-hidden="true" />
+          </>
+        )}
+
+        <div className={isJg83 ? "px-8 py-3 flex items-center justify-between bg-sky-50/40" : "jg82-datebar"}>
+          <div className={isJg83 ? "flex items-center gap-4" : "jg82-date-selection"}>
+            <div className={isJg83 ? "flex items-center gap-2 bg-sky-100/50 px-4 py-1.5 rounded-2xl border border-sky-200 shadow-inner" : "jg82-month"}>
+              {isJg83 && <span className="font-bold text-sky-800 text-2xl">航行月：</span>}
+              <select aria-label="月份" value={activeStatMonth} onChange={(e) => setActiveStatMonth(e.target.value)} className="bg-white border-2 border-sky-300 text-sky-700 rounded-xl px-2 py-1 font-black text-xl outline-none cursor-pointer hover:bg-sky-50 transition-colors">
+                {["8月", "9月", "10月", "11月", "12月", "1月", "2月", "3月", "4月", "5月", "6月", "7月"].map(m => <option key={m} value={m}>{isJg83 ? m : m.replace('月', ' 月')}</option>)}
               </select>
             </div>
-            <div className="w-px h-8 bg-sky-200 mx-1"></div>
+            {isJg83 && <div className="w-px h-8 bg-sky-200 mx-1"></div>}
             
-            <div className="flex items-center gap-2 overflow-x-auto max-w-[40vw] scrollbar-hide py-1 flex-row">
+            <div className={isJg83 ? "flex items-center gap-2 overflow-x-auto max-w-[40vw] scrollbar-hide py-1 flex-row" : "jg82-days"}>
               {recordedDates
                 .filter(d => parseInt(d.split('-')[1]) === parseInt(activeStatMonth))
                 .sort((a,b) => b.localeCompare(a))
@@ -1104,7 +1184,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
           </div>
           
           {user && (
-            <div className="flex items-center gap-3">
+            <div className={isJg83 ? "flex items-center gap-3" : "jg82-date-actions"}>
               <button onClick={() => handleDeleteDate(formatDate(viewDate))} className="p-3 bg-rose-100 text-rose-600 rounded-2xl hover:bg-rose-500 hover:text-white transition-all shadow-sm" title="刪除當前日期"><Trash2 size={32}/></button>
               <div className="flex bg-white p-1.5 rounded-2xl items-center shadow-inner border border-sky-100">
                 <button onClick={() => { const d = new Date(viewDate); d.setDate(d.getDate() - 1); setViewDate(d); setIsEditing(false); }} className="p-2 hover:bg-sky-50 rounded-xl transition-all"><ChevronLeft size={36}/></button>
@@ -1112,9 +1192,15 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                 <button onClick={() => { const d = new Date(viewDate); d.setDate(d.getDate() + 1); setViewDate(d); setIsEditing(false); }} className="p-2 hover:bg-sky-50 rounded-xl transition-all"><ChevronRight size={36}/></button>
               </div>
               <button onClick={async () => { if (!user || !db) return; const dateKey = formatDate(viewDate); const prefix = selectedAcademicYear === '114' ? '' : `${selectedAcademicYear}_`; const annColName = `${prefix}announcements`; if (!recordedDates.includes(dateKey)) { setRecordedDates(prev => [...prev, dateKey].sort()); } await setDoc(doc(db, annColName, dateKey), { date: dateKey, items: [] }, { merge: true }); setViewDate(new Date(viewDate)); setIsEditing(false); }} className="p-3 bg-emerald-100 text-emerald-600 rounded-2xl hover:bg-emerald-500 hover:text-white transition-all shadow-sm" title="在此日期新增任務"><Plus size={32}/></button>
-              <button onClick={() => { setPickerDate(new Date(viewDate)); setShowCalendarPicker(!showCalendarPicker); }} className={`p-3 rounded-2xl transition-all shadow-sm ${showCalendarPicker ? 'bg-sky-600 text-white' : 'bg-sky-100 text-sky-600 hover:bg-sky-200'}`} title="快速找日期"><CalendarDays size={32}/></button>
+              {isJg83 && (<button onClick={openCalendar} className={`p-3 rounded-2xl transition-all shadow-sm ${showCalendarPicker ? 'bg-sky-600 text-white' : 'bg-sky-100 text-sky-600 hover:bg-sky-200'}`} title="快速找日期"><CalendarDays size={32}/></button>)}
               <button onClick={() => setShowMoodRadar(true)} className="p-3 bg-indigo-100 text-indigo-600 rounded-2xl hover:bg-indigo-500 hover:text-white transition-all shadow-sm" title="開啟班級氣象雷達"><Radar size={32}/></button>
               <button onClick={() => setShowBroadcastEditor(true)} className="p-3 bg-amber-100 text-amber-600 rounded-2xl hover:bg-amber-500 hover:text-white transition-all shadow-sm" title="發布全域廣播"><Megaphone size={32}/></button>
+              {!isJg83 && (
+                <button onClick={openCalendar} aria-label="月曆" title="月曆" aria-expanded={showCalendarPicker}
+                  className={showCalendarPicker ? 'jg82-calendar is-active' : 'jg82-calendar'}>
+                  <CalendarDays size={27} />
+                </button>
+              )}
             </div>
           )}
         </div>
