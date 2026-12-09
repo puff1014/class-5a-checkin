@@ -168,3 +168,88 @@
   .jg82-sailboat, .jg82-stripe::after { animation: none; }
   .jg82-stripe::after { display: none; }
 }
+
+.jg82-clock time {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(43px, 4.75vw, 88px);
+  font-weight: 900;
+  letter-spacing: .015em;
+}
+.jg82-datebar { padding-block: 6px; }
+.jg82-month select, .jg82-days button, .jg82-date-actions > button {
+  min-height: 54px;
+  min-width: 54px;
+}
+.jg82-month select, .jg82-days button, .jg82-date-actions > div span {
+  font-size: clamp(18px, 1.4vw, 26px);
+}
+.jg82-month select { height: 54px; line-height: 52px; }
+.jg82-date-actions > button svg { width: 30px; height: 30px; }
+.jg82-date-actions > div button { min-height: 48px; min-width: 46px; }
+.jg82-calendar-popup { width: min(25rem, calc(100vw - 24px)); right: clamp(12px, 2vw, 32px); }
+.jg82-calendar-popup > div:last-child button { min-height: 36px; }
+
+.jg82-dashboard {
+  --jg82-task-scale: .88;
+  padding: 12px clamp(10px, 1vw, 20px);
+}
+.jg82-dashboard .jg82-panel { padding: clamp(12px, 1.1vw, 20px); border-radius: 28px; }
+.jg82-dashboard .jg82-panel h2 {
+  margin-bottom: 12px;
+  font-size: clamp(23px, 1.7vw, 32px);
+  line-height: 1.15;
+}
+.jg82-dashboard .jg82-panel h2 svg { width: 34px; height: 34px; }
+.jg82-dashboard .jg82-signins { gap: clamp(5px, 1vh, 10px); grid-auto-rows: minmax(0, 1fr); }
+.jg82-dashboard .jg82-signins button {
+  min-height: clamp(62px, 9vh, 92px);
+  border-bottom-width: 5px;
+  border-radius: 18px;
+  line-height: 1.05;
+}
+.jg82-dashboard .jg82-signin-name { font-size: clamp(22px, 2.05vw, 42px); }
+.jg82-dashboard .jg82-signin-time { font-size: clamp(14px, 1.12vw, 23px); }
+.jg82-dashboard .jg82-signins button > span[title] { font-size: clamp(14px, 1.25vw, 24px); right: 8px; top: 5px; }
+.jg82-dashboard .jg82-progress { gap: clamp(4px, .75vh, 8px); }
+.jg82-dashboard .jg82-progress > div {
+  min-height: clamp(35px, 4.45vh, 47px);
+  padding-inline: clamp(7px, .8vw, 15px);
+}
+.jg82-dashboard .jg82-progress > div > span { font-size: clamp(18px, 1.5vw, 29px); line-height: 1.08; }
+.jg82-dashboard .jg82-progress > div > span:first-child { width: 4.2em; }
+.jg82-dashboard .jg82-progress > div > span:last-child { width: 2.9em; }
+.jg82-dashboard .jg82-progress > div > div { height: clamp(15px, 2.4vh, 27px); margin-inline: 8px; }
+.jg82-dashboard .jg82-tasks { padding: clamp(12px, 1.4vw, 28px); border-radius: 28px; }
+.jg82-dashboard .jg82-task-heading { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding-bottom: 10px; }
+.jg82-dashboard .jg82-task-heading h2 { font-size: clamp(23px, 1.95vw, 38px); gap: 10px; }
+.jg82-dashboard .jg82-task-heading h2 svg { width: 36px; height: 36px; }
+.jg82-dashboard .jg82-task-heading button { min-height: 40px; }
+.jg82-dashboard .jg82-task-card { padding: clamp(12px, 1.5vw, 26px); border-radius: 23px; }
+.jg82-dashboard .jg82-task-row { gap: clamp(9px, 1.4vw, 25px); margin-bottom: clamp(6px, .9vh, 12px); overflow-wrap: anywhere; }
+.jg82-dashboard .jg82-task-row:last-child { margin-bottom: 0; }
+.jg82-dashboard .jg82-task-row > span:first-child:not(:last-child) { width: 1.85em; height: 1.85em; }
+
+@media (min-width: 1024px) and (max-height: 790px) {
+  .jg82-top { padding-block: 8px; }
+  .jg82-dashboard { --jg82-task-scale: .74; padding-block: 8px; }
+  .jg82-dashboard .jg82-panel h2 { margin-bottom: 8px; }
+  .jg82-dashboard .jg82-progress { gap: 4px; }
+}
+@media (max-width: 1023px) {
+  .jg82-dashboard .jg82-panel { width: 100% !important; }
+}
+
+@media (min-width: 1024px) and (max-width: 1450px) {
+  .jg82-dashboard .jg82-task-heading { gap: 6px; }
+  .jg82-dashboard .jg82-task-heading h2 { gap: 5px; }
+  .jg82-dashboard .jg82-task-heading h2 svg { width: 27px; height: 27px; }
+  .jg82-dashboard .jg82-task-heading > div { gap: 6px; }
+  .jg82-dashboard .jg82-task-heading > div > div { gap: 2px; padding: 3px; }
+  .jg82-dashboard .jg82-task-heading > div > div > div { margin-inline: 1px; }
+  .jg82-dashboard .jg82-task-heading > div > div > button { min-width: 38px; padding: 5px; }
+  .jg82-dashboard .jg82-task-heading > div > button { padding: 5px 9px; font-size: 17px; white-space: nowrap; }
+}
+
+@media (min-width: 1024px) and (max-height: 790px) {
+  .jg82-dashboard .jg82-task-card { padding-block: 12px; }
+}

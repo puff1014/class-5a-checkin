@@ -97,3 +97,5 @@
   .jg82-bc-columns.expanded { grid-template-rows: minmax(0, 1fr); }
   .jg82-bc-top h2 { font-size: 18px; }
 }
+
+.jg82-bc-notice .jg82-bc-content { overflow-y: auto; }

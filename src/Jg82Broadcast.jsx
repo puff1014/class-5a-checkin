@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Megaphone, X } from 'lucide-react';
+import '@fontsource/noto-sans-tc/400.css';
+import '@fontsource/noto-serif-tc/400.css';
+import '@fontsource/lxgw-wenkai-tc/400.css';
 import './jg82Broadcast.css';
 
 const WIDTH = 1600;
@@ -13,13 +16,18 @@ const THEMES = [
   ['深色底', '#111827', '#facc15'],
 ];
 const FONTS = [
-  ['微軟正黑體', '"Microsoft JhengHei", "Noto Sans CJK TC", sans-serif'],
-  ['標楷體', '"DFKai-SB", "BiauKai", serif'],
-  ['新細明體', 'PMingLiU, serif'],
-  ['思源黑體', '"Noto Sans TC", "Noto Sans CJK TC", sans-serif'],
-  ['思源宋體', '"Noto Serif TC", "Noto Serif CJK TC", serif'],
-  ['粉圓體', '"jf open huninn", "Noto Sans CJK TC", sans-serif'],
+  ['微軟正黑體', '"Microsoft JhengHei", "Noto Sans TC", sans-serif'],
+  ['標楷體', '"DFKai-SB", "BiauKai", "LXGW WenKai TC", serif'],
+  ['新細明體', 'PMingLiU, "Noto Serif TC", serif'],
+  ['思源黑體', '"Noto Sans TC", sans-serif'],
+  ['思源宋體', '"Noto Serif TC", serif'],
+  ['粉圓體', '"jf open huninn", "Noto Sans TC", sans-serif'],
 ];
+
+function broadcastFont(face) {
+  const primary = face.split(',')[0].replace(/["']/g, '').trim().toLowerCase();
+  return FONTS.find(([, family]) => primary === family.split(',')[0].replace(/["']/g, '').trim().toLowerCase())?.[1];
+}
 const COLORS = [
   ['紅', '#ef4444'], ['橙', '#f97316'], ['黃', '#eab308'], ['綠', '#22c55e'],
   ['藍', '#3b82f6'], ['靛', '#6366f1'], ['紫', '#a855f7'], ['黑', '#111827'],
@@ -69,8 +77,8 @@ function safeMarkup(html) {
       const size = Number.parseInt(node.style.fontSize, 10);
       if (/^\d+px$/.test(node.style.fontSize) && size >= 30 && size <= 150) element.style.fontSize = node.style.fontSize;
       const face = node.style.fontFamily || node.getAttribute('face') || '';
-      const knownFont = FONTS.find(([, family]) => family.replaceAll('"', '') === face.replaceAll('"', ''));
-      if (knownFont) element.style.fontFamily = knownFont[1];
+      const knownFont = broadcastFont(face);
+      if (knownFont) element.style.fontFamily = knownFont;
       if (node.style.fontWeight === 'bold') element.style.fontWeight = 'bold';
       if (node.style.fontStyle === 'italic') element.style.fontStyle = 'italic';
       if (node.style.textDecorationLine === 'underline') element.style.textDecorationLine = 'underline';
@@ -115,7 +123,9 @@ export function Jg82BroadcastNotice({ broadcast, onDismiss }) {
   return (
     <div className="jg82-bc-overlay jg82-bc-notice print:hidden" role="dialog" aria-modal="true" aria-label="全班廣播">
       <Stage theme={theme} font={font} size={size} acknowledge={onDismiss}>
-        <div className="jg82-bc-content" dangerouslySetInnerHTML={{ __html: content }} />
+        {content
+          ? <div className="jg82-bc-content" dangerouslySetInnerHTML={{ __html: content }} />
+          : <div className="jg82-bc-content">{broadcast.message}</div>}
       </Stage>
     </div>
   );
@@ -168,7 +178,11 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
-    return () => observer.disconnect();
+    document.fonts?.addEventListener('loadingdone', measure);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener('loadingdone', measure);
+    };
   }, [html, font, size]);
 
   function sync() {
@@ -188,6 +202,12 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
       current.addRange(selection.current);
     }
     document.execCommand(name, false, value);
+    if (name === 'fontName') {
+      node.querySelectorAll('font[face]').forEach(element => {
+        const family = broadcastFont(element.getAttribute('face'));
+        if (family) element.style.fontFamily = family;
+      });
+    }
     if (name === 'fontSize') {
       node.querySelectorAll('font[size="7"]').forEach(element => {
         element.removeAttribute('size');
@@ -210,7 +230,7 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
   }
 
   function changeFont(index) {
-    if (selection.current && !selection.current.collapsed) command('fontName', FONTS[index][1]);
+    if (selection.current && !selection.current.collapsed) command('fontName', FONTS[index][1].split(',')[0].replaceAll('"', ''));
     else setFont(index);
   }
 

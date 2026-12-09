@@ -328,6 +328,29 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
   const [refreshCounter, setRefreshCounter] = useState(0);
   const [showCalendarPicker, setShowCalendarPicker] = useState(false);
   const [pickerDate, setPickerDate] = useState(new Date());
+  const calendarButton = useRef(null);
+  const calendarPopup = useRef(null);
+
+  useEffect(() => {
+    if (isJg83 || !showCalendarPicker) return;
+    const closeOutside = event => {
+      if (!calendarPopup.current?.contains(event.target) && !calendarButton.current?.contains(event.target)) {
+        setShowCalendarPicker(false);
+      }
+    };
+    const closeOnEscape = event => {
+      if (event.key !== 'Escape') return;
+      setShowCalendarPicker(false);
+      calendarButton.current?.focus();
+    };
+    document.addEventListener('pointerdown', closeOutside, true);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside, true);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showCalendarPicker]);
+
 
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loginEmail, setLoginEmail] = useState('');
@@ -1196,7 +1219,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
               <button onClick={() => setShowMoodRadar(true)} className="p-3 bg-indigo-100 text-indigo-600 rounded-2xl hover:bg-indigo-500 hover:text-white transition-all shadow-sm" title="開啟班級氣象雷達"><Radar size={32}/></button>
               <button onClick={() => setShowBroadcastEditor(true)} className="p-3 bg-amber-100 text-amber-600 rounded-2xl hover:bg-amber-500 hover:text-white transition-all shadow-sm" title="發布全域廣播"><Megaphone size={32}/></button>
               {!isJg83 && (
-                <button onClick={openCalendar} aria-label="月曆" title="月曆" aria-expanded={showCalendarPicker}
+                <button ref={calendarButton} onClick={openCalendar} aria-label="月曆" title="月曆" aria-expanded={showCalendarPicker}
                   className={showCalendarPicker ? 'jg82-calendar is-active' : 'jg82-calendar'}>
                   <CalendarDays size={27} />
                 </button>
@@ -1206,7 +1229,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
         </div>
 
         {showCalendarPicker && (
-          <div className="absolute right-8 top-full mt-2 bg-white border-4 border-sky-200 rounded-[2rem] shadow-2xl z-[200] p-6 w-80 animate-in fade-in slide-in-from-top-4">
+          <div ref={calendarPopup} className={`absolute right-8 top-full mt-2 bg-white border-4 border-sky-200 rounded-[2rem] shadow-2xl z-[200] p-6 w-80 animate-in fade-in slide-in-from-top-4 ${isJg83 ? "" : "jg82-calendar-popup"}`}>
             <div className="flex justify-between items-center mb-6">
               <button onClick={() => { const d = new Date(pickerDate); d.setMonth(d.getMonth() - 1); setPickerDate(d); }} className="p-1 hover:bg-sky-50 rounded-lg text-sky-600"><ChevronLeft size={28}/></button>
               <h4 className="text-2xl font-black text-sky-800">{pickerDate.getFullYear()}年 {pickerDate.getMonth() + 1}月</h4>
@@ -1235,10 +1258,10 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
       </header>
 
       {isJg83 && classroomError && !activeStudent && <p role="alert" className="text-center text-xl font-bold text-rose-700">{classroomError}</p>}
-      <main className="flex flex-col lg:flex-row p-4 gap-2 print:hidden items-stretch pb-12">
-        <div style={{ width: `${w1}%` }} className="bg-white rounded-[3rem] shadow-sm p-5 flex flex-col border border-sky-50 shrink-0">
+      <main className={`flex flex-col lg:flex-row p-4 gap-2 print:hidden items-stretch pb-12 ${isJg83 ? "" : "jg82-dashboard"}`}>
+        <div style={{ width: `${w1}%` }} className="jg82-panel bg-white rounded-[3rem] shadow-sm p-5 flex flex-col border border-sky-50 shrink-0">
           <h2 className="text-3xl font-black mb-6 text-sky-800 flex items-center gap-3 px-2 shrink-0"><UserCheck size={40}/> 航海員簽到</h2>
-          <div className="grid grid-cols-2 gap-4 flex-1">
+          <div className="jg82-signins grid grid-cols-2 gap-4 flex-1">
             {students.map(s => {
               const d = attendance[s.id];
               const attStat = getFinalAttStatus(s.id, d);
@@ -1272,8 +1295,8 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                   className={`min-h-[96px] rounded-[1.8rem] flex flex-col items-center justify-center transition-all border-b-8 active:border-b-0 relative overflow-hidden ${color}`}
                 >
                   {d?.mood && <span className="absolute top-2 right-3 text-3xl opacity-80" title="今日心情">{getMoodEmoji(d.mood.quadrant)}</span>}
-                  <span className="text-5xl font-black">{maskName(s.name)}</span>
-                  {d?.checkinTime && <span className={`text-2xl font-black mt-1 ${attStat === 'late' ? 'text-pink-700' : (attStat === 'on-time' ? 'text-emerald-500' : '')}`}>{textStatus}</span>}
+                  <span className="jg82-signin-name text-5xl font-black">{maskName(s.name)}</span>
+                  {d?.checkinTime && <span className={`jg82-signin-time text-2xl font-black mt-1 ${attStat === 'late' ? 'text-pink-700' : (attStat === 'on-time' ? 'text-emerald-500' : '')}`}>{textStatus}</span>}
                 </button>
               );
             })}
@@ -1282,9 +1305,9 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
 
         <div className="w-4 mx-1 cursor-col-resize flex items-center justify-center hover:bg-sky-200 rounded-full transition-colors group shrink-0" onMouseDown={(e) => { const startX = e.clientX; const startW = w1; const move = (ev) => setW1(Math.max(15, Math.min(startW + ((ev.clientX - startX) / window.innerWidth) * 100, 40))); const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); }; document.addEventListener('mousemove', move); document.addEventListener('mouseup', up); }}><GripVertical className="text-sky-300 group-hover:text-sky-600"/></div>
 
-        <div style={{ width: `${w2}%` }} className="bg-white rounded-[3rem] shadow-sm p-5 flex flex-col border border-sky-50 shrink-0">
+        <div style={{ width: `${w2}%` }} className="jg82-panel bg-white rounded-[3rem] shadow-sm p-5 flex flex-col border border-sky-50 shrink-0">
           <h2 className="text-3xl font-black mb-6 text-sky-800 flex items-center gap-3 px-2 shrink-0"><LayoutDashboard size={40}/> 今日任務進度</h2>
-          <div className="flex flex-col gap-4 flex-1 justify-between">
+          <div className="jg82-progress flex flex-col gap-4 flex-1 justify-between">
             {students.map(s => {
               const d = attendance[s.id];
               const hw = d?.completedTasks || {};
@@ -1315,9 +1338,9 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
 
         <div className="w-4 mx-1 cursor-col-resize flex items-center justify-center hover:bg-sky-200 rounded-full transition-colors group shrink-0" onMouseDown={(e) => { const startX = e.clientX; const startW = w2; const move = (ev) => setW2(Math.max(15, Math.min(startW + ((ev.clientX - startX) / window.innerWidth) * 100, 40))); const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); }; document.addEventListener('mousemove', move); document.addEventListener('mouseup', up); }}><GripVertical className="text-sky-300 group-hover:text-sky-600"/></div>
 
-        <div className="flex-1 bg-[#0C4A6E] rounded-[3rem] shadow-xl p-8 text-white flex flex-col shrink-0 min-w-0 relative overflow-hidden">
+        <div className="jg82-tasks flex-1 bg-[#0C4A6E] rounded-[3rem] shadow-xl p-8 text-white flex flex-col shrink-0 min-w-0 relative overflow-hidden">
           <Anchor size={200} className="absolute -bottom-10 -right-10 text-white/5 rotate-12 pointer-events-none" />
-          <div className="flex justify-between items-center mb-6 border-b border-white/20 pb-4 shrink-0 relative z-10">
+          <div className="jg82-task-heading flex justify-between items-center mb-6 border-b border-white/20 pb-4 shrink-0 relative z-10">
             <h2 className="text-4xl font-black flex items-center gap-4 text-sky-200 drop-shadow-md"><ScrollText size={48}/> 任務發布區</h2>
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2 bg-white/10 p-2 rounded-2xl shadow-inner border border-white/10">
@@ -1371,7 +1394,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
               {quickTags.map(t => <button key={t} onClick={() => isNewHomeworkDate(formatDate(viewDate)) ? setEditingItems(p => [...p, {id:createHomeworkId(), text:t, colorIdx:0}]) : setAnnouncementText(p => p ? p + '\n' + t : t)} className="px-4 py-2 bg-white/10 border border-white/20 rounded-xl text-xl font-bold hover:bg-white/30 transition-all">{t}</button>)}
             </div>
           )}
-          <div className="flex-1 bg-black/20 rounded-[2.5rem] p-8 shadow-inner relative z-10 backdrop-blur-sm border border-white/5 overflow-y-auto">
+          <div className="jg82-task-card flex-1 bg-black/20 rounded-[2.5rem] p-8 shadow-inner relative z-10 backdrop-blur-sm border border-white/5 overflow-y-auto">
             {isEditing ? (
               isNewHomeworkDate(formatDate(viewDate)) ? (
                 <div className="flex flex-col gap-3">
@@ -1392,7 +1415,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
             ) : (
               <div 
                 style={{ 
-                  fontSize: `${fontSize}px`, 
+                  fontSize: isJg83 ? `${fontSize}px` : `calc(${fontSize}px * var(--jg82-task-scale))`,
                   lineHeight: lineHeight, 
                   fontFamily: useBiauKai ? '"BiauKai", "DFKai-SB", "標楷體", serif' : 'inherit',
                   fontWeight: useBiauKai ? '400' : '900'
@@ -1410,7 +1433,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                     if (!isNote && text.trim() !== "") taskCounter++;
 
                     return (
-                      <div key={i} className="flex items-start gap-8 mb-4 last:mb-0 transition-all select-text">
+                      <div key={i} className="jg82-task-row flex items-start gap-8 mb-4 last:mb-0 transition-all select-text">
                         {!isNote && text.trim() !== "" ? (
                           <span className="flex-shrink-0 w-12 h-12 bg-yellow-400 rounded-full flex items-center justify-center text-yellow-900 text-2xl shadow-lg border-4 border-yellow-200 font-sans font-black">
                             {taskCounter}
