@@ -6,6 +6,7 @@ import { Ship, ScrollText, ChevronLeft, ChevronRight, XCircle, Clock, UserCheck,
 
 import OriginalPrintReport from './OriginalPrintReport';
 import './jg82Header.css';
+import Jg82QuickTags from './Jg82QuickTags';
 import Jg82BroadcastEditor, { Jg82BroadcastNotice } from './Jg82Broadcast';
 
 const APP_VERSION = "V22.0.5_Sync_Fixed_Edition";
@@ -30,7 +31,7 @@ function isTeacher(user) {
 }
 
 const firebaseConfig = isJg83 ? jg83FirebaseConfig : { apiKey: "AIzaSyArwz6gPeW9lNq_8LOfnKYwZmkRN-Wgtb8", authDomain: "class-5a-app.firebaseapp.com", projectId: "class-5a-app", storageBucket: "class-5a-app.firebasestorage.app", messagingSenderId: "828328241350", appId: "1:828328241350:web:5d39d529209f87a2540fc7" };
-const ORIGINAL_STUDENTS = isJg83 ? [] : [{ id: '1', name: '陳昕佑' }, { id: '2', name: '徐偉綸' }, { id: '3', name: '蕭淵群' }, { id: '4', name: '吳秉晏' }, { id: '5', name: '呂秉蔚' }, { id: '6', name: '吳家昇' }, { id: '7', name: '翁芷儀' }, { id: '8', name: '鄭筱妍' }, { id: '9', name: '周筱涵' }, { id: '10', name: '李婕妤' }];
+const ORIGINAL_STUDENTS = isJg83 ? [] : [{"id": "1", "name": "陳O佑"}, {"id": "2", "name": "徐O綸"}, {"id": "3", "name": "蕭O群"}, {"id": "4", "name": "吳O晏"}, {"id": "5", "name": "呂O蔚"}, {"id": "6", "name": "吳O昇"}, {"id": "7", "name": "翁O儀"}, {"id": "8", "name": "鄭O妍"}, {"id": "9", "name": "周O涵"}, {"id": "10", "name": "李O妤"}];
 const ORIGINAL_SPECIAL_IDS = ['5', '7', '8'];
 const JG83_GRADE_FIVE_ARRIVAL_IDS = ['2', '5', '6'];
 const DEFAULT_ROUTINE_TASKS = ["帶學用品", "複習+預習", "訂正功課"];
@@ -49,6 +50,21 @@ const taskCompleted = (data, task) => { const keys=taskKeys(task); if (Object.pr
 
 const JG83_GRADE_FIVE_QUICK_TAGS = ['數習', '國習', '數八格', '國隨', '作文'];
 const ORIGINAL_QUICK_TAGS = ["預習數課", "數習", "數日記", "背成+小", "聯絡簿", "國甲", "國乙", "國丙", "國卷", "默寫", "國習", "國隨", "作文", "閱讀B", "念課文*3+解釋*3", "閱讀(  )分+3C(  )分"];
+const JG82_QUICK_TAGS_KEY = 'jg82-quick-tags';
+
+function loadJg82QuickTags() {
+  if (!isJg83) {
+    try {
+      const tags = JSON.parse(localStorage.getItem(JG82_QUICK_TAGS_KEY));
+      if (Array.isArray(tags) && tags.every(tag => typeof tag === 'string' && tag.trim())) {
+        return [...new Set(tags.map(tag => tag.trim()))];
+      }
+    } catch {
+      return ORIGINAL_QUICK_TAGS;
+    }
+  }
+  return ORIGINAL_QUICK_TAGS;
+}
 
 const formatDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const maskName = (n) => n ? n[0] + "O" + (n[2] || "") : "";
@@ -277,7 +293,9 @@ const App = () => {
   const fifthGrade = selectedAcademicYear === (isJg83 ? '115' : '114');
   const isJg83GradeFive = isJg83 && fifthGrade;
   const ROUTINE_TASKS = isJg83 ? [] : DEFAULT_ROUTINE_TASKS;
-  const quickTags = isJg83GradeFive ? JG83_GRADE_FIVE_QUICK_TAGS : ORIGINAL_QUICK_TAGS;
+  const [jg82QuickTags, setJg82QuickTags] = useState(loadJg82QuickTags);
+  const [showQuickTagManager, setShowQuickTagManager] = useState(false);
+  const quickTags = isJg83 ? (isJg83GradeFive ? JG83_GRADE_FIVE_QUICK_TAGS : ORIGINAL_QUICK_TAGS) : jg82QuickTags;
   const grade = fifthGrade ? '五年甲班' : '六年甲班';
   const getCohortYear = (date) => date.getFullYear() - 1911 - (date.getMonth() < 7 ? 1 : 0);
   const canStudentCheckIn = (now) => {
@@ -728,11 +746,12 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
     setSavingCheckin(true);
     setClassroomError('');
     try {
+      const existingCheckin = attendance[activeStudent.id];
       await setDoc(doc(db, attColName, activeStudent.id), {
-        name: activeStudent.name,
+        ...(isJg83 || !existingCheckin?.name ? { name: activeStudent.name } : {}),
         status,
         completedTasks: selectedTasks || {},
-        checkinTime: attendance[activeStudent.id]?.checkinTime || nowTime,
+        checkinTime: existingCheckin?.checkinTime || nowTime,
         lastActionTime: nowTime,
         timestamp: serverTimestamp()
       }, { merge: true });
@@ -1152,7 +1171,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                     <path d="M8 40h48l-7 12H17z" fill="#126995"/>
                     <path d="M5 53c4 0 5-3 9-3s5 3 9 3 5-3 9-3 5 3 9 3 5-3 9-3 5 3 9 3M11 59c4 0 5-2 9-2s5 2 9 2 5-2 9-2 5 2 9 2 5-2 9-2" fill="none" stroke="#2cae9b" strokeWidth="2.6" strokeLinecap="round"/>
                   </svg>
-                  <small className="jg82-version">{APP_VERSION.split('_')[0].replace(/^V/i, '')}</small>
+                  <time className="jg82-version" dateTime="2026-12-09">12.09.26</time>
                 </div>
                 <div className="jg82-brand-text">
                   <h1>航海日誌 <span>JG82 六甲</span></h1>
@@ -1258,7 +1277,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
       </header>
 
       {isJg83 && classroomError && !activeStudent && <p role="alert" className="text-center text-xl font-bold text-rose-700">{classroomError}</p>}
-      <main className={`flex flex-col lg:flex-row p-4 gap-2 print:hidden items-stretch pb-12 ${isJg83 ? "" : "jg82-dashboard"}`}>
+      <main className={`flex flex-col lg:flex-row p-4 gap-2 print:hidden items-stretch pb-12 ${isJg83 ? "" : "jg82-dashboard"} ${!isJg83 && isEditing ? "jg82-editing" : ""}`}>
         <div style={{ width: `${w1}%` }} className="jg82-panel bg-white rounded-[3rem] shadow-sm p-5 flex flex-col border border-sky-50 shrink-0">
           <h2 className="text-3xl font-black mb-6 text-sky-800 flex items-center gap-3 px-2 shrink-0"><UserCheck size={40}/> 航海員簽到</h2>
           <div className="jg82-signins grid grid-cols-2 gap-4 flex-1">
@@ -1379,6 +1398,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                       } else {
                         setAnnouncementText((displayItems || []).map(taskText).join('\n'));
                       }
+                      setShowQuickTagManager(false);
                       setIsEditing(true);
                     }
                   }}
@@ -1389,10 +1409,32 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
               )}
             </div>
           </div>
-          {isEditing && (
+          {isEditing && !isJg83 && user && (
+            <div className="flex justify-end mb-2 shrink-0">
+              <button type="button" className="jg82-tag-manage" aria-expanded={showQuickTagManager}
+                onClick={() => setShowQuickTagManager(value => !value)}>管理標籤</button>
+            </div>
+          )}
+          {isEditing && (isJg83 || !user || !showQuickTagManager) && (
             <div className="flex flex-wrap gap-2 mb-4 animate-fade-in pr-2 shrink-0 relative z-10">
               {quickTags.map(t => <button key={t} onClick={() => isNewHomeworkDate(formatDate(viewDate)) ? setEditingItems(p => [...p, {id:createHomeworkId(), text:t, colorIdx:0}]) : setAnnouncementText(p => p ? p + '\n' + t : t)} className="px-4 py-2 bg-white/10 border border-white/20 rounded-xl text-xl font-bold hover:bg-white/30 transition-all">{t}</button>)}
             </div>
+          )}
+          {!isJg83 && isEditing && user && showQuickTagManager && (
+            <Jg82QuickTags tags={quickTags} onClose={() => setShowQuickTagManager(false)}
+              onSave={tags => {
+                localStorage.setItem(JG82_QUICK_TAGS_KEY, JSON.stringify(tags));
+                setJg82QuickTags(tags);
+                setShowQuickTagManager(false);
+              }}>
+              {draftTags => (
+                <div className="flex flex-wrap gap-2 mb-4 shrink-0" aria-label="快速標籤預覽" role="group">
+                  {draftTags.map((tag, index) => (
+                    <span key={index} className="px-4 py-2 bg-white/10 border border-white/20 rounded-xl text-xl font-bold break-all">{tag}</span>
+                  ))}
+                </div>
+              )}
+            </Jg82QuickTags>
           )}
           <div className="jg82-task-card flex-1 bg-black/20 rounded-[2.5rem] p-8 shadow-inner relative z-10 backdrop-blur-sm border border-white/5 overflow-y-auto">
             {isEditing ? (
