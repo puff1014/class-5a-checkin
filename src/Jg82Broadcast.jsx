@@ -31,7 +31,7 @@ function broadcastFont(face) {
   return FONTS.find(([, family]) => primary === family.split(',')[0].replace(/["']/g, '').trim().toLowerCase())?.[1];
 }
 const COLORS = [
-  ['紅', '#ef4444'], ['橙', '#f97316'], ['黃', '#eab308'], ['綠', '#22c55e'],
+  ['紅', '#ef4444'], ['橙', '#f97316'], ['黃', '#ffdf00'], ['綠', '#22c55e'],
   ['藍', '#3b82f6'], ['靛', '#6366f1'], ['紫', '#a855f7'], ['黑', '#111827'],
   ['灰', '#6b7280'], ['白', '#ffffff'],
 ];
@@ -51,7 +51,7 @@ function validIndex(value, items) {
 }
 
 function fontSize(value) {
-  return Number.isFinite(value) ? Math.min(150, Math.max(30, value)) : 80;
+  return Number.isFinite(value) ? Math.max(1, Math.round(value)) : 80;
 }
 
 // Copy only supported formatting into a new DOM tree. Never render stored markup directly.
@@ -77,7 +77,7 @@ function safeMarkup(html) {
       }
       if (['left', 'center', 'right'].includes(align)) element.style.textAlign = align;
       const size = Number.parseInt(node.style.fontSize, 10);
-      if (/^\d+px$/.test(node.style.fontSize) && size >= 30 && size <= 150) element.style.fontSize = node.style.fontSize;
+      if (/^\d+px$/.test(node.style.fontSize) && size > 0) element.style.fontSize = node.style.fontSize;
       const face = node.style.fontFamily || node.getAttribute('face') || '';
       const knownFont = broadcastFont(face);
       if (knownFont) element.style.fontFamily = knownFont;
@@ -139,6 +139,8 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
   const [font, setFont] = useState(validIndex(preferences.font, FONTS));
   const [formattingSelection, setFormattingSelection] = useState(false);
   const [size, setSize] = useState(fontSize(preferences.size));
+  const [selectionSize, setSelectionSize] = useState(null);
+  const [sizeInput, setSizeInput] = useState(null);
   const [color, setColor] = useState(HEX.test(preferences.color) ? preferences.color : '#111827');
   const [recent, setRecent] = useState(Array.isArray(preferences.recent)
     ? preferences.recent.filter(value => HEX.test(value)).slice(0, 8) : []);
@@ -166,6 +168,7 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
     if (current?.rangeCount && editor.current?.contains(current.getRangeAt(0).commonAncestorContainer)) {
       selection.current = current.getRangeAt(0).cloneRange();
       setFormattingSelection(!selection.current.collapsed);
+      setSelectionSize(selection.current.collapsed ? null : rangeFontSize(selection.current));
     }
   }
 
@@ -221,16 +224,31 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
     sync();
   }
 
-  function changeSize(change) {
+  function rangeFontSize(range) {
+    const start = range.startContainer;
+    const element = start.nodeType === Node.ELEMENT_NODE ? start : start.parentElement;
+    return fontSize(Number.parseFloat(getComputedStyle(element).fontSize));
+  }
+
+  function applySize(value) {
+    if (!Number.isFinite(value) || value < 1) return;
     const range = selection.current;
     if (range && !range.collapsed && editor.current.contains(range.commonAncestorContainer)) {
-      const start = range.startContainer;
-      const element = start.nodeType === Node.ELEMENT_NODE ? start : start.parentElement;
-      const currentSize = Number.parseFloat(getComputedStyle(element).fontSize);
-      command('fontSize', '7', fontSize(currentSize + change));
+      command('fontSize', '7', fontSize(value));
+      setSelectionSize(fontSize(value));
     } else {
-      setSize(fontSize(size + change));
+      setSize(fontSize(value));
     }
+  }
+
+  function commitSize(input) {
+    if (sizeInput === null) return;
+    setSizeInput(null);
+    if (input.trim()) applySize(Number(input));
+  }
+
+  function changeSize(change) {
+    applySize(Math.max(1, (selectionSize ?? size) + change));
   }
 
   function changeFont(index) {
@@ -259,9 +277,21 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
     setBusy(true);
     setError('');
     try {
-      if (recall) await onRecall();
-      else await onPublish(message, { version: 1, html, font, size, theme });
-      onClose();
+      if (recall) {
+        await onRecall();
+        editor.current.replaceChildren();
+        selection.current = null;
+        setFormattingSelection(false);
+        setSelectionSize(null);
+        setSizeInput(null);
+        setExpanded(false);
+        setHtml('');
+        setMessage('');
+        onDraft('');
+      } else {
+        await onPublish(message, { version: 1, html, font, size, theme });
+        onClose();
+      }
     } catch {
       setError(recall ? '無法收回廣播，請再試一次。' : '無法發布廣播，請再試一次。');
     } finally {
@@ -293,7 +323,16 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
               {FONTS.map(([label], index) => <option key={label} value={index}>{label}</option>)}
             </select>
             <button aria-label="縮小字級" onClick={() => changeSize(-10)}>−</button>
-            <output aria-label="字級">{size}</output>
+            <input className="jg82-bc-size" aria-label="字級" type="number" min="1" step="1"
+              inputMode="numeric" value={sizeInput ?? selectionSize ?? size}
+              onChange={event => setSizeInput(event.target.value)}
+              onBlur={event => commitSize(event.currentTarget.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  commitSize(event.currentTarget.value);
+                }
+              }} />
             <button aria-label="放大字級" onClick={() => changeSize(10)}>＋</button>
             <button aria-label="粗體" onClick={() => command('bold')}><b>B</b></button>
             <button aria-label="斜體" onClick={() => command('italic')}><i>I</i></button>

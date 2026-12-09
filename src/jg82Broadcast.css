@@ -41,14 +41,13 @@
 .jg82-bc-dialog :is(.jg82-bc-publish, .jg82-bc-recall) {
   min-height: 52px;
   padding-inline: clamp(12px, 1.4vw, 24px);
-  color: #fff;
   font-size: clamp(16px, 1.15vw, 21px);
   font-weight: 800;
 }
-.jg82-bc-dialog .jg82-bc-publish { background: #087c58; border-color: #087c58; }
-.jg82-bc-dialog .jg82-bc-recall { background: #b54720; border-color: #b54720; }
-.jg82-bc-dialog .jg82-bc-publish:hover:not(:disabled) { background: #066748; }
-.jg82-bc-dialog .jg82-bc-recall:hover:not(:disabled) { background: #963818; }
+.jg82-bc-dialog .jg82-bc-publish { background: #d6e7f8; border-color: #bed4eb; color: #254d75; }
+.jg82-bc-dialog .jg82-bc-recall { background: #f3dae7; border-color: #e5bfd3; color: #783958; }
+.jg82-bc-dialog .jg82-bc-publish:hover:not(:disabled) { background: #c5ddf4; }
+.jg82-bc-dialog .jg82-bc-recall:hover:not(:disabled) { background: #ebc9dc; }
 .jg82-bc-dialog .jg82-bc-theme { width: 40px; padding: 0; border-radius: 50%; }
 .jg82-bc-theme[aria-pressed="true"] { outline: 3px solid #7dd3fc; }
 .jg82-bc-dialog .jg82-bc-swatch { width: 30px; min-height: 34px; padding: 0; }
@@ -120,3 +119,5 @@ button.jg82-bc-ack:hover { background-color: rgb(255 255 255 / 40%); }
 }
 
 .jg82-bc-notice .jg82-bc-content { overflow-y: auto; }
+
+.jg82-bc-size { width: 76px; min-height: 40px; border: 1px solid #becddd; border-radius: 8px; text-align: center; background: white; }
