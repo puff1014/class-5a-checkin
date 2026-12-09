@@ -27,7 +27,7 @@
 .jg82-bc-top { justify-content: space-between; }
 .jg82-bc-top h2 { display: flex; gap: 7px; align-items: center; font-size: clamp(18px, 2vw, 27px); font-weight: 800; }
 .jg82-bc-toolbar { background: #eff4f8; padding: 8px; border-radius: 10px; }
-.jg82-bc-dialog :is(button, select, input[type="color"]) {
+.jg82-bc-dialog :where(button, select, input[type="color"]) {
   min-height: 40px;
   padding: 5px 10px;
   border: 1px solid #becddd;
@@ -38,7 +38,17 @@
 }
 .jg82-bc-dialog :is(button, select):focus-visible { outline: 3px solid #0284c7; outline-offset: 2px; }
 .jg82-bc-dialog button:disabled { cursor: default; opacity: .48; }
-.jg82-bc-dialog .jg82-bc-publish { background: #087ba9; color: white; }
+.jg82-bc-dialog :is(.jg82-bc-publish, .jg82-bc-recall) {
+  min-height: 52px;
+  padding-inline: clamp(12px, 1.4vw, 24px);
+  color: #fff;
+  font-size: clamp(16px, 1.15vw, 21px);
+  font-weight: 800;
+}
+.jg82-bc-dialog .jg82-bc-publish { background: #087c58; border-color: #087c58; }
+.jg82-bc-dialog .jg82-bc-recall { background: #b54720; border-color: #b54720; }
+.jg82-bc-dialog .jg82-bc-publish:hover:not(:disabled) { background: #066748; }
+.jg82-bc-dialog .jg82-bc-recall:hover:not(:disabled) { background: #963818; }
 .jg82-bc-dialog .jg82-bc-theme { width: 40px; padding: 0; border-radius: 50%; }
 .jg82-bc-theme[aria-pressed="true"] { outline: 3px solid #7dd3fc; }
 .jg82-bc-dialog .jg82-bc-swatch { width: 30px; min-height: 34px; padding: 0; }
@@ -86,7 +96,18 @@
 }
 .jg82-bc-content[contenteditable] { overflow-y: auto; }
 .jg82-bc-content[data-placeholder]:empty::before { content: attr(data-placeholder); opacity: .5; pointer-events: none; }
-.jg82-bc-ack { align-self: center; margin-top: 20px; padding: 12px 36px; border: 2px solid currentColor; border-radius: 12px; font-size: 34px; }
+.jg82-bc-ack {
+  align-self: center;
+  margin-top: 20px;
+  padding: 12px 36px;
+  border: 2px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: 12px;
+  background-color: rgb(255 255 255 / 25%);
+  font-size: 34px;
+  font-weight: 650;
+}
+button.jg82-bc-ack:hover { background-color: rgb(255 255 255 / 40%); }
 .jg82-bc-status { color: #16734d; font-weight: 650; }
 .jg82-bc-status.bad { color: #b91c1c; }
 .jg82-bc-notice { z-index: 9999; }

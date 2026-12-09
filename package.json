@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/huninn": "5.3.2",
     "@fontsource/lxgw-wenkai-tc": "5.3.2",
     "@fontsource/noto-sans-tc": "5.3.2",
     "@fontsource/noto-serif-tc": "5.3.2",

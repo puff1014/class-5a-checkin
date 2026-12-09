@@ -3,6 +3,7 @@ import { Megaphone, X } from 'lucide-react';
 import '@fontsource/noto-sans-tc/400.css';
 import '@fontsource/noto-serif-tc/400.css';
 import '@fontsource/lxgw-wenkai-tc/400.css';
+import '@fontsource/huninn/400.css';
 import './jg82Broadcast.css';
 
 const WIDTH = 1600;
@@ -21,11 +22,12 @@ const FONTS = [
   ['新細明體', 'PMingLiU, "Noto Serif TC", serif'],
   ['思源黑體', '"Noto Sans TC", sans-serif'],
   ['思源宋體', '"Noto Serif TC", serif'],
-  ['粉圓體', '"jf open huninn", "Noto Sans TC", sans-serif'],
+  ['粉圓體', '"Huninn", "Noto Sans TC", sans-serif'],
 ];
 
 function broadcastFont(face) {
-  const primary = face.split(',')[0].replace(/["']/g, '').trim().toLowerCase();
+  const firstFamily = face.split(',')[0].replace(/["']/g, '').trim().toLowerCase();
+  const primary = firstFamily === 'jf open huninn' ? 'huninn' : firstFamily;
   return FONTS.find(([, family]) => primary === family.split(',')[0].replace(/["']/g, '').trim().toLowerCase())?.[1];
 }
 const COLORS = [
@@ -135,6 +137,7 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
   const [preferences] = useState(readPreferences);
   const [theme, setTheme] = useState(validIndex(preferences.theme, THEMES));
   const [font, setFont] = useState(validIndex(preferences.font, FONTS));
+  const [formattingSelection, setFormattingSelection] = useState(false);
   const [size, setSize] = useState(fontSize(preferences.size));
   const [color, setColor] = useState(HEX.test(preferences.color) ? preferences.color : '#111827');
   const [recent, setRecent] = useState(Array.isArray(preferences.recent)
@@ -162,6 +165,7 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
     const current = window.getSelection();
     if (current?.rangeCount && editor.current?.contains(current.getRangeAt(0).commonAncestorContainer)) {
       selection.current = current.getRangeAt(0).cloneRange();
+      setFormattingSelection(!selection.current.collapsed);
     }
   }
 
@@ -203,8 +207,8 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
     }
     document.execCommand(name, false, value);
     if (name === 'fontName') {
-      node.querySelectorAll('font[face]').forEach(element => {
-        const family = broadcastFont(element.getAttribute('face'));
+      node.querySelectorAll('font[face], span[style]').forEach(element => {
+        const family = broadcastFont(element.style.fontFamily || element.getAttribute('face') || '');
         if (family) element.style.fontFamily = family;
       });
     }
@@ -230,8 +234,17 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
   }
 
   function changeFont(index) {
-    if (selection.current && !selection.current.collapsed) command('fontName', FONTS[index][1].split(',')[0].replaceAll('"', ''));
-    else setFont(index);
+    const range = selection.current;
+    if (range && !range.collapsed && editor.current.contains(range.commonAncestorContainer)) {
+      command('fontName', FONTS[index][1].split(',')[0].replaceAll('"', ''));
+      return;
+    }
+    editor.current.querySelectorAll('font[face], span[style]').forEach(element => {
+      element.removeAttribute('face');
+      element.style.removeProperty('font-family');
+    });
+    setFont(index);
+    sync();
   }
 
   function applyColor(value) {
@@ -268,14 +281,15 @@ export default function Jg82BroadcastEditor({ draft, onDraft, onPublish, onRecal
                 onClick={() => setTheme(index)} style={{ background: bg, color: fg }}>A</button>
             ))}
             <button className="jg82-bc-publish" disabled={busy || !message || overflow} onClick={() => submit(false)}>發布廣播</button>
-            <button disabled={busy} onClick={() => submit(true)}>收回並清除</button>
+            <button className="jg82-bc-recall" disabled={busy} onClick={() => submit(true)}>收回並清除</button>
             <button aria-label="關閉廣播" disabled={busy} onClick={onClose}><X size={20} /></button>
           </div>
         </div>
         {!expanded && (
           <div className="jg82-bc-toolbar" role="toolbar" aria-label="廣播文字格式"
             onMouseDown={event => { if (event.target.closest('button')) event.preventDefault(); }}>
-            <select aria-label="字型" value={font} onChange={event => changeFont(Number(event.target.value))}>
+            <select aria-label="字型" value={formattingSelection ? '' : font} onChange={event => changeFont(Number(event.target.value))}>
+              <option value="" disabled hidden>套用選取文字</option>
               {FONTS.map(([label], index) => <option key={label} value={index}>{label}</option>)}
             </select>
             <button aria-label="縮小字級" onClick={() => changeSize(-10)}>−</button>
