@@ -253,3 +253,19 @@
 @media (min-width: 1024px) and (max-height: 790px) {
   .jg82-dashboard .jg82-task-card { padding-block: 12px; }
 }
+
+@media (min-width: 1451px) and (min-height: 875px) {
+  .jg82-dashboard {
+    --jg82-task-scale: .94;
+    padding-block: 18px 12px;
+  }
+  .jg82-dashboard .jg82-panel { padding: 24px; }
+  .jg82-dashboard .jg82-panel h2 { margin-bottom: 18px; }
+  .jg82-dashboard .jg82-signins { gap: 14px; }
+  .jg82-dashboard .jg82-signins button { min-height: 91px; row-gap: 4px; }
+  .jg82-dashboard .jg82-progress { gap: 10px; }
+  .jg82-dashboard .jg82-progress > div { min-height: 46px; }
+  .jg82-dashboard .jg82-task-heading { margin-bottom: 16px; padding-bottom: 14px; }
+  .jg82-dashboard .jg82-task-card { padding-block: 28px; }
+  .jg82-dashboard .jg82-task-row { margin-bottom: 12px; }
+}
