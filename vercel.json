@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "jg82-voyage-release": false
+    }
+  }
+}
