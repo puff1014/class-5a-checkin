@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously, signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebase/auth';
-import { getFirestore, collection, onSnapshot, doc, setDoc, serverTimestamp, getDocs, writeBatch, deleteField } from 'firebase/firestore';
+import { getFirestore, collection, onSnapshot, doc, setDoc, serverTimestamp, getDocs, runTransaction, writeBatch, deleteField } from 'firebase/firestore';
 import { Ship, ScrollText, ChevronLeft, ChevronRight, XCircle, Clock, UserCheck, Plus, Minus, Trash2, LayoutDashboard, Calendar, Trophy, XOctagon, CheckCircle2, Smile, Lock, Unlock, ArrowUp, ArrowDown, Printer, UserMinus, Type, GripVertical, Edit3, AlertTriangle, History, CalendarDays, Anchor, X, Megaphone, BellRing, Cloud, Sun, Zap, Leaf, CheckCircle, ArrowLeft, BatteryFull, BatteryLow, Frown, Radar, DownloadCloud } from 'lucide-react';
 
 import OriginalPrintReport from './OriginalPrintReport';
@@ -332,6 +332,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
   const [lineHeight, setLineHeight] = useState(1.1);
   const [useBiauKai, setUseBiauKai] = useState(false);
   const [recordedDates, setRecordedDates] = useState([]);
+  const [isCreatingDate, setIsCreatingDate] = useState(false);
   const [activeStatMonth, setActiveStatMonth] = useState(`${new Date().getMonth() + 1}月`);
   
   const [reportStart, setReportStart] = useState(() => {
@@ -761,6 +762,39 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
       setClassroomError('打卡未儲存，請確認網路與登入後再試一次。');
     } finally {
       setSavingCheckin(false);
+    }
+  };
+
+  const handleCreateDate = async () => {
+    if (!user || !db || isCreatingDate) return;
+    const dateKey = formatDate(viewDate);
+    const prefix = selectedAcademicYear === '114' ? '' : `${selectedAcademicYear}_`;
+    const dateRef = doc(db, `${prefix}announcements`, dateKey);
+
+    if (isJg83) {
+      if (!recordedDates.includes(dateKey)) {
+        setRecordedDates(previous => [...previous, dateKey].sort());
+      }
+      await setDoc(dateRef, { date: dateKey, items: [] }, { merge: true });
+      setViewDate(new Date(viewDate));
+      setIsEditing(false);
+      return;
+    }
+
+    setIsCreatingDate(true);
+    try {
+      const created = await runTransaction(db, async transaction => {
+        const existing = await transaction.get(dateRef);
+        if (existing.exists()) return false;
+        transaction.set(dateRef, { date: dateKey, items: [] });
+        return true;
+      });
+      if (!created) window.alert(`${dateKey} 已經建立，原有聯絡簿事項已保留。`);
+    } catch (error) {
+      console.error('無法建立日期', error);
+      window.alert('無法確認並建立日期，請確認網路連線後再試一次。');
+    } finally {
+      setIsCreatingDate(false);
     }
   };
 
@@ -1233,7 +1267,9 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                 <span className="text-3xl font-black px-6 text-sky-800">{formatDate(viewDate)}</span>
                 <button onClick={() => { const d = new Date(viewDate); d.setDate(d.getDate() + 1); setViewDate(d); setIsEditing(false); }} className="p-2 hover:bg-sky-50 rounded-xl transition-all"><ChevronRight size={36}/></button>
               </div>
-              <button onClick={async () => { if (!user || !db) return; const dateKey = formatDate(viewDate); const prefix = selectedAcademicYear === '114' ? '' : `${selectedAcademicYear}_`; const annColName = `${prefix}announcements`; if (!recordedDates.includes(dateKey)) { setRecordedDates(prev => [...prev, dateKey].sort()); } await setDoc(doc(db, annColName, dateKey), { date: dateKey, items: [] }, { merge: true }); setViewDate(new Date(viewDate)); setIsEditing(false); }} className="p-3 bg-emerald-100 text-emerald-600 rounded-2xl hover:bg-emerald-500 hover:text-white transition-all shadow-sm" title="在此日期新增任務"><Plus size={32}/></button>
+              <button onClick={handleCreateDate} disabled={isCreatingDate}
+                className="p-3 bg-emerald-100 text-emerald-600 rounded-2xl hover:bg-emerald-500 hover:text-white transition-all shadow-sm disabled:opacity-60"
+                title="在此日期新增任務" aria-label="新增日期"><Plus size={32}/></button>
               {isJg83 && (<button onClick={openCalendar} className={`p-3 rounded-2xl transition-all shadow-sm ${showCalendarPicker ? 'bg-sky-600 text-white' : 'bg-sky-100 text-sky-600 hover:bg-sky-200'}`} title="快速找日期"><CalendarDays size={32}/></button>)}
               <button onClick={() => setShowMoodRadar(true)} className="p-3 bg-indigo-100 text-indigo-600 rounded-2xl hover:bg-indigo-500 hover:text-white transition-all shadow-sm" title="開啟班級氣象雷達"><Radar size={32}/></button>
               <button onClick={() => setShowBroadcastEditor(true)} className="p-3 bg-amber-100 text-amber-600 rounded-2xl hover:bg-amber-500 hover:text-white transition-all shadow-sm" title="發布全域廣播"><Megaphone size={32}/></button>
