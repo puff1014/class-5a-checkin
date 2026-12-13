@@ -1396,8 +1396,14 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
         <div className="jg82-tasks flex-1 bg-[#0C4A6E] rounded-[3rem] shadow-xl p-8 text-white flex flex-col shrink-0 min-w-0 relative overflow-hidden">
           <Anchor size={200} className="absolute -bottom-10 -right-10 text-white/5 rotate-12 pointer-events-none" />
           <div className="jg82-task-heading flex justify-between items-center mb-6 border-b border-white/20 pb-4 shrink-0 relative z-10">
-            <h2 className="text-4xl font-black flex items-center gap-4 text-sky-200 drop-shadow-md"><ScrollText size={48}/> 任務發布區</h2>
-            <div className="flex items-center gap-4">
+            <div className={isJg83 ? 'contents' : 'jg82-task-title flex items-center gap-2'}>
+              <h2 className="text-4xl font-black flex items-center gap-4 text-sky-200 drop-shadow-md"><ScrollText size={48}/> 任務發布區</h2>
+              {isEditing && !isJg83 && user && (
+                <button type="button" className="jg82-tag-manage" aria-expanded={showQuickTagManager}
+                  onClick={() => setShowQuickTagManager(value => !value)}>管理標籤</button>
+              )}
+            </div>
+            <div className="jg82-task-controls flex items-center gap-4">
               <div className="flex items-center gap-2 bg-white/10 p-2 rounded-2xl shadow-inner border border-white/10">
                 <button onClick={() => setUseBiauKai(!useBiauKai)} className={`p-2 rounded-xl transition-all ${useBiauKai ? 'bg-sky-500 text-white shadow-lg' : 'hover:bg-white/20 text-sky-200'}`} title="切換標楷體"><Type size={24}/></button>
                 <div className="w-px h-6 bg-white/20 mx-1" /><button onClick={() => setFontSize(f => Math.max(20, f-4))} className="p-2 hover:bg-white/20 rounded-xl transition-all text-sky-100"><Minus/></button><button onClick={() => setFontSize(f => Math.min(100, f+4))} className="p-2 hover:bg-white/20 rounded-xl transition-all text-sky-100"><Plus/></button>
@@ -1445,12 +1451,6 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
               )}
             </div>
           </div>
-          {isEditing && !isJg83 && user && (
-            <div className="flex justify-end mb-2 shrink-0">
-              <button type="button" className="jg82-tag-manage" aria-expanded={showQuickTagManager}
-                onClick={() => setShowQuickTagManager(value => !value)}>管理標籤</button>
-            </div>
-          )}
           {isEditing && (isJg83 || !user || !showQuickTagManager) && (
             <div className="flex flex-wrap gap-2 mb-4 animate-fade-in pr-2 shrink-0 relative z-10">
               {quickTags.map(t => <button key={t} onClick={() => isNewHomeworkDate(formatDate(viewDate)) ? setEditingItems(p => [...p, {id:createHomeworkId(), text:t, colorIdx:0}]) : setAnnouncementText(p => p ? p + '\n' + t : t)} className="px-4 py-2 bg-white/10 border border-white/20 rounded-xl text-xl font-bold hover:bg-white/30 transition-all">{t}</button>)}
