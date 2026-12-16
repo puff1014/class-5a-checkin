@@ -7,6 +7,7 @@ import { Ship, ScrollText, ChevronLeft, ChevronRight, XCircle, Clock, UserCheck,
 import OriginalPrintReport from './OriginalPrintReport';
 import './jg82Header.css';
 import Jg82QuickTags from './Jg82QuickTags';
+import Jg82HeaderLinks from './Jg82HeaderLinks';
 import Jg82BroadcastEditor, { Jg82BroadcastNotice } from './Jg82Broadcast';
 
 const APP_VERSION = "V22.0.5_Sync_Fixed_Edition";
@@ -1228,9 +1229,12 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                   ))}
                 </select>
               </div>
-              <div className="jg82-clock">
-                <span>{currentTime.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' })}</span>
-                <time>{currentTime.toLocaleTimeString('zh-TW', { hour12: false })}</time>
+              <div className="jg82-header-end">
+                <Jg82HeaderLinks isTeacher={isTeacher(user)} />
+                <div className="jg82-clock">
+                  <span>{currentTime.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' })}</span>
+                  <time>{currentTime.toLocaleTimeString('zh-TW', { hour12: false })}</time>
+                </div>
               </div>
             </div>
             <div className="jg82-stripe" aria-hidden="true" />
