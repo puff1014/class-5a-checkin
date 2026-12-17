@@ -8,7 +8,7 @@ import OriginalPrintReport from './OriginalPrintReport';
 import './jg82Header.css';
 import Jg82TeacherSettings from './Jg82TeacherSettings';
 import Jg82Sailboat from './Jg82Sailboat';
-import { JG82_ROUTINE_YEAR, routineNamesOn, routineTasksOn } from './jg82RoutineSettings';
+import { JG82_ROUTINE_YEAR, isRoutineEffectiveDate, nextRoutineDate, routineNamesOn, routineTasksOn } from './jg82RoutineSettings';
 import Jg82HeaderLinks from './Jg82HeaderLinks';
 import Jg82BroadcastEditor, { Jg82BroadcastNotice } from './Jg82Broadcast';
 
@@ -39,7 +39,6 @@ const ORIGINAL_SPECIAL_IDS = ['5', '7', '8'];
 const JG83_GRADE_FIVE_ARRIVAL_IDS = ['2', '5', '6'];
 const EMPTY_ROUTINE_HISTORY = {};
 const jg82RoutineDocument = db => doc(db, 'broadcasts', 'jg82-routine-settings');
-const taipeiDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(new Date());
 const routineTasksFor = (year, history, date) => {
   if (isJg83) return [];
   return routineTasksOn(year === JG82_ROUTINE_YEAR ? history : EMPTY_ROUTINE_HISTORY, date);
@@ -487,7 +486,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
 
   function openTeacherSettings() {
     setShowCalendarPicker(false);
-    setTeacherSettings(routineSettings);
+    setTeacherSettings({ ...routineSettings, earliestDate: nextRoutineDate() });
   }
 
   function closeTeacherSettings() {
@@ -495,22 +494,24 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
     requestAnimationFrame(() => settingsButton.current?.focus());
   }
 
-  async function saveRoutineNames(names) {
+  async function saveRoutineNames(effectiveDate, names) {
     if (isJg83 || !isTeacher(auth?.currentUser) || selectedAcademicYear !== JG82_ROUTINE_YEAR) {
       throw new Error('Teacher settings require the JG82 teacher account.');
     }
-    const today = taipeiDate();
     const reference = jg82RoutineDocument(db);
     await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(reference);
       const history = snapshot.data()?.namesByDate || EMPTY_ROUTINE_HISTORY;
-      const original = routineNamesOn(teacherSettings.history, today);
-      const latest = routineNamesOn(history, today);
+      if (!isRoutineEffectiveDate(effectiveDate)) {
+        throw Object.assign(new Error('The effective date must be in the future.'), { code: 'routine-settings-date-changed' });
+      }
+      const original = routineNamesOn(teacherSettings.history, effectiveDate);
+      const latest = routineNamesOn(history, effectiveDate);
       if (latest.some((name, index) => name !== original[index])) {
         throw Object.assign(new Error('Routine names changed while editing.'), { code: 'routine-settings-conflict' });
       }
       if (latest.every((name, index) => name === names[index])) return;
-      transaction.set(reference, { namesByDate: { ...history, [today]: names } }, { merge: true });
+      transaction.set(reference, { namesByDate: { ...history, [effectiveDate]: names } }, { merge: true });
     });
   }
 
@@ -1357,7 +1358,8 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
 
       {isJg83 && classroomError && !activeStudent && <p role="alert" className="text-center text-xl font-bold text-rose-700">{classroomError}</p>}
       {!isJg83 && isTeacher(user) && teacherSettings && (
-        <Jg82TeacherSettings tags={quickTags} routineNames={routineNamesOn(teacherSettings.history, taipeiDate())}
+        <Jg82TeacherSettings tags={quickTags} routineHistory={teacherSettings.history}
+          earliestDate={teacherSettings.earliestDate}
           showRoutines={selectedAcademicYear === JG82_ROUTINE_YEAR}
           routineUnavailable={!teacherSettings.ready || !routineSettings.ready}
           onClose={closeTeacherSettings} onSaveRoutines={saveRoutineNames}

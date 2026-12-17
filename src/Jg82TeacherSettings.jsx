@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { ListChecks, Settings, Tags, X } from 'lucide-react';
 import Jg82QuickTags from './Jg82QuickTags';
-import { parseRoutineNames } from './jg82RoutineSettings';
+import { isRoutineEffectiveDate, nextRoutineDate, parseRoutineNames, routineNamesOn } from './jg82RoutineSettings';
 
 export default function Jg82TeacherSettings({
-  tags, routineNames, showRoutines, routineUnavailable, onSaveTags, onSaveRoutines, onClose,
+  tags, routineHistory, earliestDate, showRoutines, routineUnavailable, onSaveTags, onSaveRoutines, onClose,
 }) {
   const dialog = useRef(null);
   const [section, setSection] = useState('tags');
-  const [draft, setDraft] = useState(routineNames);
+  const [minDate, setMinDate] = useState(earliestDate);
+  const [effectiveDate, setEffectiveDate] = useState(earliestDate);
+  const [editedNames, setEditedNames] = useState({});
+  const validDate = isRoutineEffectiveDate(effectiveDate, minDate);
+  const draft = routineNamesOn(routineHistory, validDate ? effectiveDate : minDate)
+    .map((name, index) => editedNames[index] ?? name);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -21,6 +26,12 @@ export default function Jg82TeacherSettings({
   async function saveRoutines(event) {
     event.preventDefault();
     if (saving || routineUnavailable) return;
+    const earliest = nextRoutineDate();
+    if (!isRoutineEffectiveDate(effectiveDate, earliest)) {
+      setMinDate(earliest);
+      setError('請選擇台灣時間明天或之後的生效日期。');
+      return;
+    }
     const names = parseRoutineNames(draft);
     if (!names) {
       setError('請填寫三個不同的名稱，每個名稱最多 40 字。');
@@ -29,12 +40,17 @@ export default function Jg82TeacherSettings({
     setSaving(true);
     setError('');
     try {
-      await onSaveRoutines(names);
+      await onSaveRoutines(effectiveDate, names);
       onClose();
     } catch (err) {
-      setError(err.code === 'routine-settings-conflict'
-        ? '其他裝置剛更新常規名稱。請關閉後重新開啟設定，再確認要修改的內容。'
-        : '常規名稱未能儲存。已保留輸入內容，請確認網路後重試。');
+      if (err.code === 'routine-settings-date-changed') {
+        setMinDate(nextRoutineDate());
+        setError('請重新選擇台灣時間明天或之後的生效日期。');
+      } else if (err.code === 'routine-settings-conflict') {
+        setError('其他裝置剛更新常規名稱。請關閉後重新開啟設定，再確認要修改的內容。');
+      } else {
+        setError('常規名稱未能儲存。已保留輸入內容，請確認網路後重試。');
+      }
       setSaving(false);
     }
   }
@@ -62,6 +78,15 @@ export default function Jg82TeacherSettings({
       <form hidden={section !== 'routines'} onSubmit={saveRoutines}>
         <div className="jg82-teacher-content">
           <h3>自主常規項目</h3>
+          <label className="jg82-routine-date">
+            <span>生效日期</span>
+            <input type="date" required min={minDate} value={effectiveDate}
+              disabled={saving || routineUnavailable} onChange={event => {
+                setEffectiveDate(event.target.value);
+                setError('');
+              }} />
+          </label>
+          <p className="jg82-routine-effective">請選明天或之後的日期。生效前的名稱與勾選紀錄會保留。</p>
           <div className="jg82-routine-fields">
             {draft.map((name, index) => (
               <label key={index}>
@@ -70,7 +95,7 @@ export default function Jg82TeacherSettings({
                   disabled={saving || routineUnavailable} onChange={event => {
                     const value = event.target.value;
                     setError('');
-                    setDraft(current => current.map((item, position) => position === index ? value : item));
+                    setEditedNames(current => ({ ...current, [index]: value }));
                   }} />
               </label>
             ))}
@@ -80,7 +105,7 @@ export default function Jg82TeacherSettings({
         </div>
         <div className="jg82-teacher-footer">
           <button type="button" disabled={saving} onClick={onClose}>取消</button>
-          <button type="submit" disabled={saving || routineUnavailable}>{saving ? '儲存中…' : '儲存常規'}</button>
+          <button type="submit" disabled={saving || routineUnavailable || !validDate}>{saving ? '儲存中…' : '儲存常規'}</button>
         </div>
       </form>
     </dialog>

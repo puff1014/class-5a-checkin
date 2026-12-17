@@ -14,7 +14,7 @@
   gap: 12px;
 }
 
-.jg82-brand { column-gap: clamp(13px, 1.45vw, 28px); }
+.jg82-brand { column-gap: clamp(13px, 1.1vw, 21px); }
 
 .jg82-brand-text {
   display: grid;
@@ -40,17 +40,14 @@
 }
 
 .jg82-brandmark {
-  position: relative;
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 2px;
+  gap: 3px;
   flex: none;
 }
 
 .jg82-version {
-  position: absolute;
-  top: var(--jg82-version-top, 100%);
   white-space: nowrap;
   color: #536579;
   font-size: 12px;
@@ -69,15 +66,29 @@
 }
 
 .jg82-sailboat {
-  width: clamp(43px, 4vw, 66px);
-  flex: none;
-  transform-origin: 50% 49%;
-  animation: jg82-breathe 3.5s ease-in-out infinite;
+  width: clamp(39px, 3.2vw, 58px);
+  overflow: visible;
 }
 
-@keyframes jg82-breathe {
-  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 1px #3b9fbe28); }
-  50% { transform: translateY(var(--jg82-boat-lift, 0px)) scale(var(--jg82-boat-peak, 1)); filter: drop-shadow(0 0 11px #36afcea6) saturate(1.2); }
+.jg82-sailboat-hull {
+  transform-origin: 50% 75%;
+  animation: jg82-sail 5s ease-in-out infinite;
+}
+
+.jg82-sailboat-waves {
+  animation: jg82-swell 5s ease-in-out infinite;
+}
+
+@keyframes jg82-sail {
+  0%, 100% { transform: translate(-3px, 0) rotate(-3deg); }
+  30% { transform: translate(1px, -3px) rotate(2deg); }
+  55% { transform: translate(4px, -1px) rotate(4deg); }
+  80% { transform: translate(0, 2px) rotate(-1deg); }
+}
+
+@keyframes jg82-swell {
+  0%, 100% { transform: translateX(2px); }
+  55% { transform: translateX(-3px); }
 }
 
 .jg82-settings button, .jg82-settings select, .jg82-month select {
@@ -238,7 +249,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .jg82-sailboat, .jg82-stripe::after { animation: none; }
+  .jg82-sailboat-hull, .jg82-sailboat-waves, .jg82-stripe::after { animation: none; }
   .jg82-stripe::after { display: none; }
 }
 
@@ -364,7 +375,7 @@
 .jg82-teacher-dialog {
   inset: 0;
   margin: auto;
-  width: min(866px, calc(100% - 28px));
+  width: min(960px, calc(100% - 28px));
   max-height: calc(100% - 28px);
   padding: 0;
   overflow: auto;
@@ -389,7 +400,7 @@
   gap: 9px;
   font-weight: 800;
 }
-.jg82-teacher-heading h2 { font-size: 26px; }
+.jg82-teacher-heading h2 { font-size: clamp(27px, 2vw, 34px); }
 .jg82-teacher-heading button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: #edf3f7; }
 .jg82-teacher-tabs {
   display: flex;
@@ -400,29 +411,41 @@
   background: #eef5f9;
   border-radius: 13px;
 }
-.jg82-teacher-tabs button { flex: 1; justify-content: center; min-height: 48px; border-radius: 9px; font-size: 19px; white-space: nowrap; padding: 0 9px; }
+.jg82-teacher-tabs button { flex: 1; justify-content: center; min-height: 53px; border-radius: 9px; font-size: clamp(19px, 1.65vw, 25px); white-space: nowrap; padding: 0 9px; }
 .jg82-teacher-tabs button[aria-pressed="true"] { background: #145c83; color: #fff; }
 .jg82-teacher-content { min-height: clamp(340px, 54vh, 538px); padding: 18px 24px 24px; }
-.jg82-teacher-content h3 { font-weight: 800; font-size: 19px; }
-.jg82-tag-manager-heading button { min-height: 41px; padding: 0 12px; background: #ebf6fb; border: 1px solid #c8e3f0; border-radius: 9px; }
+.jg82-teacher-content h3 { font-weight: 800; font-size: clamp(21px, 1.55vw, 24px); }
+.jg82-tag-manager-heading button { min-height: 47px; font-size: 19px; padding: 0 12px; background: #ebf6fb; border: 1px solid #c8e3f0; border-radius: 9px; }
 .jg82-tag-manager-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin-top: 10px; }
 .jg82-tag-manager-row { min-width: 0; display: flex; gap: 6px; align-items: center; background: #f5f9fb; padding: 5px; border-radius: 10px; }
- .jg82-teacher-dialog input { min-width: 0; flex: 1; background: #fff; color: #253c50; border: 1px solid #c4d8e1; border-radius: 7px; padding: 6px 9px; font-size: 16px; }
+.jg82-teacher-dialog input { min-width: 0; flex: 1; background: #fff; color: #253c50; border: 1px solid #c4d8e1; border-radius: 7px; padding: 8px 9px; font-size: clamp(18px, 1.4vw, 22px); }
 .jg82-tag-manager-row input { width: 100%; }
 .jg82-tag-manager-row :is(button, select) { display: flex; align-items: center; justify-content: center; min-width: 37px; min-height: 44px; gap: 2px; border: 1px solid #cedde7; border-radius: 7px; background: #fff; font-weight: 700; }
 .jg82-tag-manager-row .jg82-tag-remove { color: #a43153; background: #fff2f5; border-color: #f0d5df; }
 .jg82-tag-preview-title { margin-top: 16px; }
 .jg82-tag-preview { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.jg82-tag-preview span { background: #eaf4fa; color: #205777; padding: 4px 9px; border-radius: 7px; font-size: 14px; font-weight: 700; }
-.jg82-routine-fields { display: grid; gap: 10px; margin-top: 15px; }
+.jg82-tag-preview span { background: #eaf4fa; color: #205777; padding: 4px 9px; border-radius: 7px; font-size: 18px; font-weight: 700; }
+.jg82-routine-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 15px; }
 .jg82-routine-fields label { display: flex; align-items: center; gap: 11px; background: #f2f7fa; border-radius: 12px; padding: 9px 12px; }
 .jg82-routine-fields span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px; background: #dcecf5; font-weight: 800; }
-.jg82-routine-fields input { font-size: 20px; padding: 9px 13px; }
+.jg82-routine-fields input { font-size: clamp(21px, 1.7vw, 26px); padding: 9px 13px; }
 .jg82-teacher-footer { justify-content: flex-end; gap: 9px; padding: 14px 24px; border-top: 1px solid #dfebf1; background: #f7fafc; }
-.jg82-teacher-footer button { min-height: 45px; padding: 0 18px; border: 1px solid #b9d2e0; border-radius: 9px; background: white; font-weight: 800; }
+.jg82-teacher-footer button { min-height: 50px; font-size: 20px; padding: 0 18px; border: 1px solid #b9d2e0; border-radius: 9px; background: white; font-weight: 800; }
 .jg82-teacher-footer button[type="submit"] { color: white; background: #145c83; border-color: #145c83; }
 
 .jg82-teacher-dialog :is(button, select, input):focus-visible { outline: 3px solid #1177a7; outline-offset: 2px; }
 .jg82-teacher-dialog button:disabled { opacity: .5; cursor: wait; }
 .jg82-teacher-dialog [role="alert"] { margin-top: 10px; color: #9d2543; }
 .jg82-teacher-dialog [role="status"] { margin-top: 10px; }
+
+.jg82-routine-effective { margin-top: 6px; font-size: clamp(16px, 1.35vw, 20px); color: #365c73; }
+.jg82-routine-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  font-size: clamp(19px, 1.55vw, 24px);
+  font-weight: 800;
+}
+.jg82-routine-date input { flex: 0 1 13em; max-width: 100%; min-height: 46px; }
