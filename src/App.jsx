@@ -2,11 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously, signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebase/auth';
 import { getFirestore, collection, onSnapshot, doc, setDoc, serverTimestamp, getDocs, runTransaction, writeBatch, deleteField } from 'firebase/firestore';
-import { Ship, ScrollText, ChevronLeft, ChevronRight, XCircle, Clock, UserCheck, Plus, Minus, Trash2, LayoutDashboard, Calendar, Trophy, XOctagon, CheckCircle2, Smile, Lock, Unlock, ArrowUp, ArrowDown, Printer, UserMinus, Type, GripVertical, Edit3, AlertTriangle, History, CalendarDays, Anchor, X, Megaphone, BellRing, Cloud, Sun, Zap, Leaf, CheckCircle, ArrowLeft, BatteryFull, BatteryLow, Frown, Radar, DownloadCloud } from 'lucide-react';
+import { Ship, ScrollText, ChevronLeft, ChevronRight, XCircle, Clock, UserCheck, Plus, Minus, Trash2, LayoutDashboard, Calendar, Trophy, XOctagon, CheckCircle2, Smile, Lock, Unlock, ArrowUp, ArrowDown, Printer, UserMinus, Type, GripVertical, Edit3, AlertTriangle, History, CalendarDays, Anchor, X, Megaphone, BellRing, Cloud, Sun, Zap, Leaf, CheckCircle, ArrowLeft, BatteryFull, BatteryLow, Frown, Radar, DownloadCloud, Settings } from 'lucide-react';
 
 import OriginalPrintReport from './OriginalPrintReport';
 import './jg82Header.css';
-import Jg82QuickTags from './Jg82QuickTags';
+import Jg82TeacherSettings from './Jg82TeacherSettings';
+import Jg82Sailboat from './Jg82Sailboat';
+import { JG82_ROUTINE_YEAR, routineNamesOn, routineTasksOn } from './jg82RoutineSettings';
 import Jg82HeaderLinks from './Jg82HeaderLinks';
 import Jg82BroadcastEditor, { Jg82BroadcastNotice } from './Jg82Broadcast';
 
@@ -35,8 +37,13 @@ const firebaseConfig = isJg83 ? jg83FirebaseConfig : { apiKey: "AIzaSyArwz6gPeW9
 const ORIGINAL_STUDENTS = isJg83 ? [] : [{"id": "1", "name": "陳O佑"}, {"id": "2", "name": "徐O綸"}, {"id": "3", "name": "蕭O群"}, {"id": "4", "name": "吳O晏"}, {"id": "5", "name": "呂O蔚"}, {"id": "6", "name": "吳O昇"}, {"id": "7", "name": "翁O儀"}, {"id": "8", "name": "鄭O妍"}, {"id": "9", "name": "周O涵"}, {"id": "10", "name": "李O妤"}];
 const ORIGINAL_SPECIAL_IDS = ['5', '7', '8'];
 const JG83_GRADE_FIVE_ARRIVAL_IDS = ['2', '5', '6'];
-const DEFAULT_ROUTINE_TASKS = ["帶學用品", "複習+預習", "訂正功課"];
-const ROUTINE_START_DATE = '2026-11-01'; // 測試期先設為今天，確認無誤後再改為 2026-11-01
+const EMPTY_ROUTINE_HISTORY = {};
+const jg82RoutineDocument = db => doc(db, 'broadcasts', 'jg82-routine-settings');
+const taipeiDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(new Date());
+const routineTasksFor = (year, history, date) => {
+  if (isJg83) return [];
+  return routineTasksOn(year === JG82_ROUTINE_YEAR ? history : EMPTY_ROUTINE_HISTORY, date);
+};
 const HOMEWORK_ID_START_DATE = '2026-11-07';
 const createHomeworkId = () => crypto.randomUUID();
 const isNewHomeworkDate = (dateKey) => dateKey >= HOMEWORK_ID_START_DATE;
@@ -293,9 +300,10 @@ const App = () => {
 
   const fifthGrade = selectedAcademicYear === (isJg83 ? '115' : '114');
   const isJg83GradeFive = isJg83 && fifthGrade;
-  const ROUTINE_TASKS = isJg83 ? [] : DEFAULT_ROUTINE_TASKS;
   const [jg82QuickTags, setJg82QuickTags] = useState(loadJg82QuickTags);
-  const [showQuickTagManager, setShowQuickTagManager] = useState(false);
+  const [routineSettings, setRoutineSettings] = useState({ history: EMPTY_ROUTINE_HISTORY, ready: false });
+  const [teacherSettings, setTeacherSettings] = useState(null);
+  const settingsButton = useRef(null);
   const quickTags = isJg83 ? (isJg83GradeFive ? JG83_GRADE_FIVE_QUICK_TAGS : ORIGINAL_QUICK_TAGS) : jg82QuickTags;
   const grade = fifthGrade ? '五年甲班' : '六年甲班';
   const getCohortYear = (date) => date.getFullYear() - 1911 - (date.getMonth() < 7 ? 1 : 0);
@@ -468,6 +476,45 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
   }, [db, canRead]);
 
   useEffect(() => {
+    if (isJg83 || !db) return;
+    return onSnapshot(jg82RoutineDocument(db), { includeMetadataChanges: true }, snapshot => {
+      setRoutineSettings({
+        history: snapshot.data()?.namesByDate || EMPTY_ROUTINE_HISTORY,
+        ready: !snapshot.metadata.fromCache,
+      });
+    }, () => setRoutineSettings(current => ({ ...current, ready: false })));
+  }, [db]);
+
+  function openTeacherSettings() {
+    setShowCalendarPicker(false);
+    setTeacherSettings(routineSettings);
+  }
+
+  function closeTeacherSettings() {
+    setTeacherSettings(null);
+    requestAnimationFrame(() => settingsButton.current?.focus());
+  }
+
+  async function saveRoutineNames(names) {
+    if (isJg83 || !isTeacher(auth?.currentUser) || selectedAcademicYear !== JG82_ROUTINE_YEAR) {
+      throw new Error('Teacher settings require the JG82 teacher account.');
+    }
+    const today = taipeiDate();
+    const reference = jg82RoutineDocument(db);
+    await runTransaction(db, async transaction => {
+      const snapshot = await transaction.get(reference);
+      const history = snapshot.data()?.namesByDate || EMPTY_ROUTINE_HISTORY;
+      const original = routineNamesOn(teacherSettings.history, today);
+      const latest = routineNamesOn(history, today);
+      if (latest.some((name, index) => name !== original[index])) {
+        throw Object.assign(new Error('Routine names changed while editing.'), { code: 'routine-settings-conflict' });
+      }
+      if (latest.every((name, index) => name === names[index])) return;
+      transaction.set(reference, { namesByDate: { ...history, [today]: names } }, { merge: true });
+    });
+  }
+
+  useEffect(() => {
     if (!db || !canRead) return;
     const dateKey = formatDate(viewDate);
     const prefix = selectedAcademicYear === '114' ? '' : `${selectedAcademicYear}_`;
@@ -514,12 +561,10 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
             const text = typeof t === 'string' ? t.trim() : (t.text || "").trim();
             return !text.startsWith('※') && !text.startsWith(' ');
           });
-          const finalTasks = dateKey >= ROUTINE_START_DATE 
-            ? [...filteredTasks, ...ROUTINE_TASKS] 
-            : filteredTasks;
+          const finalTasks = [...filteredTasks, ...routineTasksFor(selectedAcademicYear, routineSettings.history, dateKey)];
           setPrevTasks(finalTasks);
         } else {
-          const finalTasks = dateKey >= ROUTINE_START_DATE ? [...ROUTINE_TASKS] : [];
+          const finalTasks = routineTasksFor(selectedAcademicYear, routineSettings.history, dateKey);
           setPrevTasks(finalTasks);
         }
       } catch (err) {
@@ -533,7 +578,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
       unsubAnn();
       unsubAtt();
     };
-  }, [db, viewDate, isEditing, selectedAcademicYear, canRead]);
+  }, [db, viewDate, isEditing, selectedAcademicYear, canRead, routineSettings.history]);
 
   const getAutoAttStatus = (id, time) => {
     if (!time) return 'absent';
@@ -563,12 +608,12 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
   };
 
   const getFinalTaskStatus = (id, originalTaskName, attData) => {
-    const cleanName = taskText(originalTaskName);
+    const cleanName = originalTaskName?.isRoutine ? taskKey(originalTaskName) : taskText(originalTaskName);
     const manual = taskManualStatus(attData, originalTaskName);
     if (manual) return manual;
     if (taskCompleted(attData, originalTaskName)) return isAutoTaskLate(id, attData?.lastActionTime) ? 'late' : 'done';
     // 有固定 ID 的新制作業不能以模糊名稱比對，避免新項目誤判為已完成。
-    if (typeof originalTaskName === 'object' && originalTaskName?.id) return 'missing';
+    if (originalTaskName?.id && !originalTaskName.isRoutine) return 'missing';
     
     const hw = attData?.completedTasks || {};
     
@@ -631,9 +676,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
             const text = typeof t === 'string' ? t.trim() : (t.text || "").trim();
             return !text.startsWith('※') && !text.startsWith(' ');
           });
-          const dailyTasks = dKey >= ROUTINE_START_DATE 
-            ? [...baseDailyTasks, ...ROUTINE_TASKS] 
-            : baseDailyTasks;
+          const dailyTasks = [...baseDailyTasks, ...routineTasksFor(selectedAcademicYear, routineSettings.history, dKey)];
           const isCurrentView = dKey === formatDate(viewDate);
           students.forEach(student => {
             const sid = student.id; 
@@ -685,7 +728,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
       }
     };
     fetchStats(); return () => { isMounted = false; };
-  }, [db, reportStart, reportEnd, recordedDates, attendance, viewDate, refreshCounter, selectedAcademicYear, canRead, students]);
+  }, [db, reportStart, reportEnd, recordedDates, attendance, viewDate, refreshCounter, selectedAcademicYear, canRead, students, routineSettings.history]);
 
   const cycleManualAtt = async (studentId) => {
     if (!user) return;
@@ -1197,17 +1240,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
           <>
             <div className="jg82-top">
               <div className="jg82-brand">
-                <div className="jg82-brandmark">
-                  <svg className="jg82-sailboat" viewBox="0 0 64 64" aria-hidden="true">
-                    <path d="M33 5v36" stroke="#155179" strokeWidth="2.5" strokeLinecap="round"/>
-                    <path d="M34 6h17l-5 5 5 5H34z" fill="#eab84d"/>
-                    <path d="M29 14 12 37h17z" fill="#2a83be"/>
-                    <path d="m37 19 13 18H37z" fill="#85c7e5"/>
-                    <path d="M8 40h48l-7 12H17z" fill="#126995"/>
-                    <path d="M5 53c4 0 5-3 9-3s5 3 9 3 5-3 9-3 5 3 9 3 5-3 9-3 5 3 9 3M11 59c4 0 5-2 9-2s5 2 9 2 5-2 9-2 5 2 9 2 5-2 9-2" fill="none" stroke="#2cae9b" strokeWidth="2.6" strokeLinecap="round"/>
-                  </svg>
-                  <time className="jg82-version" dateTime="2026-12-09">12.09.26</time>
-                </div>
+                <Jg82Sailboat />
                 <div className="jg82-brand-text">
                   <h1>航海日誌 <span>JG82 六甲</span></h1>
                   <p className="jg82-motto">書山有路勤為徑，學海無涯苦作舟</p>
@@ -1283,6 +1316,12 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                   <CalendarDays size={27} />
                 </button>
               )}
+              {!isJg83 && isTeacher(user) && (
+                <button ref={settingsButton} type="button" className="jg82-settings-gear" title="教師設定"
+                  aria-label="教師設定" aria-haspopup="dialog" aria-expanded={Boolean(teacherSettings)} onClick={openTeacherSettings}>
+                  <Settings size={30} />
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1317,6 +1356,18 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
       </header>
 
       {isJg83 && classroomError && !activeStudent && <p role="alert" className="text-center text-xl font-bold text-rose-700">{classroomError}</p>}
+      {!isJg83 && isTeacher(user) && teacherSettings && (
+        <Jg82TeacherSettings tags={quickTags} routineNames={routineNamesOn(teacherSettings.history, taipeiDate())}
+          showRoutines={selectedAcademicYear === JG82_ROUTINE_YEAR}
+          routineUnavailable={!teacherSettings.ready || !routineSettings.ready}
+          onClose={closeTeacherSettings} onSaveRoutines={saveRoutineNames}
+          onSaveTags={tags => {
+            localStorage.setItem(JG82_QUICK_TAGS_KEY, JSON.stringify(tags));
+            setJg82QuickTags(tags);
+            closeTeacherSettings();
+          }} />
+      )}
+
       <main className={`flex flex-col lg:flex-row p-4 gap-2 print:hidden items-stretch pb-12 ${isJg83 ? "" : "jg82-dashboard"} ${!isJg83 && isEditing ? "jg82-editing" : ""}`}>
         <div style={{ width: `${w1}%` }} className="jg82-panel bg-white rounded-[3rem] shadow-sm p-5 flex flex-col border border-sky-50 shrink-0">
           <h2 className="text-3xl font-black mb-6 text-sky-800 flex items-center gap-3 px-2 shrink-0"><UserCheck size={40}/> 航海員簽到</h2>
@@ -1402,10 +1453,6 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
           <div className="jg82-task-heading flex justify-between items-center mb-6 border-b border-white/20 pb-4 shrink-0 relative z-10">
             <div className={isJg83 ? 'contents' : 'jg82-task-title flex items-center gap-2'}>
               <h2 className="text-4xl font-black flex items-center gap-4 text-sky-200 drop-shadow-md"><ScrollText size={48}/> 任務發布區</h2>
-              {isEditing && !isJg83 && user && (
-                <button type="button" className="jg82-tag-manage" aria-expanded={showQuickTagManager}
-                  onClick={() => setShowQuickTagManager(value => !value)}>管理標籤</button>
-              )}
             </div>
             <div className="jg82-task-controls flex items-center gap-4">
               <div className="flex items-center gap-2 bg-white/10 p-2 rounded-2xl shadow-inner border border-white/10">
@@ -1444,7 +1491,6 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                       } else {
                         setAnnouncementText((displayItems || []).map(taskText).join('\n'));
                       }
-                      setShowQuickTagManager(false);
                       setIsEditing(true);
                     }
                   }}
@@ -1455,26 +1501,10 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
               )}
             </div>
           </div>
-          {isEditing && (isJg83 || !user || !showQuickTagManager) && (
+          {isEditing && (
             <div className="flex flex-wrap gap-2 mb-4 animate-fade-in pr-2 shrink-0 relative z-10">
               {quickTags.map(t => <button key={t} onClick={() => isNewHomeworkDate(formatDate(viewDate)) ? setEditingItems(p => [...p, {id:createHomeworkId(), text:t, colorIdx:0}]) : setAnnouncementText(p => p ? p + '\n' + t : t)} className="px-4 py-2 bg-white/10 border border-white/20 rounded-xl text-xl font-bold hover:bg-white/30 transition-all">{t}</button>)}
             </div>
-          )}
-          {!isJg83 && isEditing && user && showQuickTagManager && (
-            <Jg82QuickTags tags={quickTags} onClose={() => setShowQuickTagManager(false)}
-              onSave={tags => {
-                localStorage.setItem(JG82_QUICK_TAGS_KEY, JSON.stringify(tags));
-                setJg82QuickTags(tags);
-                setShowQuickTagManager(false);
-              }}>
-              {draftTags => (
-                <div className="flex flex-wrap gap-2 mb-4 shrink-0" aria-label="快速標籤預覽" role="group">
-                  {draftTags.map((tag, index) => (
-                    <span key={index} className="px-4 py-2 bg-white/10 border border-white/20 rounded-xl text-xl font-bold break-all">{tag}</span>
-                  ))}
-                </div>
-              )}
-            </Jg82QuickTags>
           )}
           <div className="jg82-task-card flex-1 bg-black/20 rounded-[2.5rem] p-8 shadow-inner relative z-10 backdrop-blur-sm border border-white/5 overflow-y-auto">
             {isEditing ? (
@@ -1726,14 +1756,8 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
                 ) : (
                   activeStudent ? (() => {
   // 將任務分流為：作業（前半段）與自主常規（後半段）
-  const assignmentTasks = prevTasks.filter(t => {
-    const cleanT = typeof t === 'string' ? t.trim() : (t.text?.trim() || "");
-    return !ROUTINE_TASKS.includes(cleanT);
-  });
-  const routineTasks = prevTasks.filter(t => {
-    const cleanT = typeof t === 'string' ? t.trim() : (t.text?.trim() || "");
-    return ROUTINE_TASKS.includes(cleanT);
-  });
+  const assignmentTasks = prevTasks.filter(task => !task?.isRoutine);
+  const routineTasks = prevTasks.filter(task => task?.isRoutine);
 
   return (
     <div className="flex flex-col gap-6">
@@ -1772,10 +1796,11 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
           <div className="grid grid-cols-3 gap-4">
             {routineTasks.map((t, idx) => {
               const cleanT = typeof t === 'string' ? t.trim() : (t.text?.trim() || "");
-              const isChecked = !!selectedTasks[cleanT];
+              const key = taskKey(t);
+              const isChecked = !!selectedTasks[key];
               return (
                 <label key={idx} className={`p-5 rounded-2xl border-4 flex items-center gap-4 transition-all active:scale-95 cursor-pointer shadow-sm ${isChecked ? 'bg-amber-100 border-amber-500 text-amber-900 shadow-inner' : 'bg-white border-amber-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/50'}`}>
-                  <input type="checkbox" checked={isChecked} onChange={(e) => setSelectedTasks({...selectedTasks, [cleanT]: e.target.checked})} className="w-9 h-9 accent-amber-600 cursor-pointer" />
+                  <input type="checkbox" checked={isChecked} onChange={(e) => setSelectedTasks({...selectedTasks, [key]: e.target.checked})} className="w-9 h-9 accent-amber-600 cursor-pointer" />
                   <span className="text-3xl font-black leading-tight truncate">{cleanT}</span>
                 </label>
               );

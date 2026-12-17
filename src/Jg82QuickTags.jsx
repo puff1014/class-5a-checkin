@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 
-export default function Jg82QuickTags({ tags, onSave, onClose, children }) {
+export default function Jg82QuickTags({ tags, onSave, onClose }) {
   const [draft, setDraft] = useState(() => tags.map((text, index) => ({ id: index, text })));
   const [nextId, setNextId] = useState(tags.length);
   const [error, setError] = useState('');
@@ -16,7 +16,7 @@ export default function Jg82QuickTags({ tags, onSave, onClose, children }) {
   }
 
   return (
-    <><form className="jg82-tag-manager" aria-label="管理標籤" onSubmit={event => {
+    <form className="jg82-tag-manager" aria-label="管理標籤" onSubmit={event => {
       event.preventDefault();
       if (new Set(previewTags).size !== previewTags.length) {
         setError('有重複的標籤名稱，請先修改。');
@@ -28,14 +28,13 @@ export default function Jg82QuickTags({ tags, onSave, onClose, children }) {
         setError('此瀏覽器目前無法儲存標籤，編輯內容仍保留。');
       }
     }}>
+      <div className="jg82-teacher-content">
       <div className="jg82-tag-manager-heading">
-        <strong>管理標籤</strong>
+        <h3>快速標籤</h3>
         <button type="button" onClick={() => {
           setDraft(rows => [...rows, { id: nextId, text: '' }]);
           setNextId(id => id + 1);
         }}>新增標籤</button>
-        <button type="submit">儲存標籤</button>
-        <button type="button" onClick={onClose}>取消</button>
       </div>
       <div className="jg82-tag-manager-list">
         {draft.map((row, index) => (
@@ -62,6 +61,15 @@ export default function Jg82QuickTags({ tags, onSave, onClose, children }) {
         ))}
       </div>
       {error && <p role="alert">{error}</p>}
-    </form>{children(previewTags)}</>
+      <h3 className="jg82-tag-preview-title">標籤即時預覽</h3>
+      <div className="jg82-tag-preview" role="group" aria-label="快速標籤預覽">
+        {previewTags.map((tag, index) => <span key={index}>{tag}</span>)}
+      </div>
+      </div>
+      <div className="jg82-teacher-footer">
+        <button type="button" onClick={onClose}>取消</button>
+        <button type="submit">儲存標籤</button>
+      </div>
+    </form>
   );
 }
