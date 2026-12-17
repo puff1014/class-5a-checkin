@@ -8,7 +8,7 @@ import OriginalPrintReport from './OriginalPrintReport';
 import './jg82Header.css';
 import Jg82TeacherSettings from './Jg82TeacherSettings';
 import Jg82Sailboat from './Jg82Sailboat';
-import { JG82_ROUTINE_YEAR, isRoutineEffectiveDate, nextRoutineDate, routineNamesOn, routineTasksOn } from './jg82RoutineSettings';
+import { JG82_ROUTINE_YEAR, hasRoutineDayRecords, isRoutineEffectiveDate, routineNamesOn, routineTasksOn, sameRoutineNames, todayRoutineDate } from './jg82RoutineSettings';
 import Jg82HeaderLinks from './Jg82HeaderLinks';
 import Jg82BroadcastEditor, { Jg82BroadcastNotice } from './Jg82Broadcast';
 
@@ -486,7 +486,7 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
 
   function openTeacherSettings() {
     setShowCalendarPicker(false);
-    setTeacherSettings({ ...routineSettings, earliestDate: nextRoutineDate() });
+    setTeacherSettings({ ...routineSettings, earliestDate: todayRoutineDate() });
   }
 
   function closeTeacherSettings() {
@@ -507,10 +507,18 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
       }
       const original = routineNamesOn(teacherSettings.history, effectiveDate);
       const latest = routineNamesOn(history, effectiveDate);
-      if (latest.some((name, index) => name !== original[index])) {
+      if (!sameRoutineNames(latest, original)) {
         throw Object.assign(new Error('Routine names changed while editing.'), { code: 'routine-settings-conflict' });
       }
-      if (latest.every((name, index) => name === names[index])) return;
+      if (sameRoutineNames(latest, names)) return;
+      const attendanceCollection = `${JG82_ROUTINE_YEAR}_attendance_${effectiveDate}`;
+      const records = await Promise.all(students.map(student => transaction.get(doc(db, attendanceCollection, student.id))));
+      if (records.some(record => hasRoutineDayRecords(record.data()))) {
+        throw Object.assign(new Error('The selected date already has check-ins.'), { code: 'routine-settings-checked-in' });
+      }
+      if (!isRoutineEffectiveDate(effectiveDate)) {
+        throw Object.assign(new Error('The effective date passed during the check.'), { code: 'routine-settings-date-changed' });
+      }
       transaction.set(reference, { namesByDate: { ...history, [effectiveDate]: names } }, { merge: true });
     });
   }
@@ -793,18 +801,38 @@ const [isSavingHomework, setIsSavingHomework] = useState(false);
     setClassroomError('');
     try {
       const existingCheckin = attendance[activeStudent.id];
-      await setDoc(doc(db, attColName, activeStudent.id), {
+      const attendanceRef = doc(db, attColName, activeStudent.id);
+      const record = {
         ...(isJg83 || !existingCheckin?.name ? { name: activeStudent.name } : {}),
         status,
         completedTasks: selectedTasks || {},
         checkinTime: existingCheckin?.checkinTime || nowTime,
         lastActionTime: nowTime,
         timestamp: serverTimestamp()
-      }, { merge: true });
+      };
+      const routineNamesShown = prevTasks.filter(task => task?.isRoutine).map(taskText);
+      if (!isJg83 && selectedAcademicYear === JG82_ROUTINE_YEAR && routineNamesShown.length) {
+        await runTransaction(db, async transaction => {
+          const snapshot = await transaction.get(jg82RoutineDocument(db));
+          const history = snapshot.data()?.namesByDate || EMPTY_ROUTINE_HISTORY;
+          if (!sameRoutineNames(routineNamesShown, routineNamesOn(history, dateKey))) {
+            throw Object.assign(new Error('Routine names changed before check-in.'), { code: 'routine-checkin-stale' });
+          }
+          transaction.set(attendanceRef, record, { merge: true });
+        });
+      } else {
+        await setDoc(attendanceRef, record, { merge: true });
+      }
       setActiveStudent(null);
     } catch (error) {
-      if (!isJg83) throw error;
-      setClassroomError('打卡未儲存，請確認網路與登入後再試一次。');
+      if (error.code === 'routine-checkin-stale') {
+        window.alert('自主常規名稱剛更新，請重新開啟打卡視窗後確認項目。');
+        setActiveStudent(null);
+      } else if (isJg83) {
+        setClassroomError('打卡未儲存，請確認網路與登入後再試一次。');
+      } else {
+        window.alert('打卡未儲存，請確認網路後再試一次。');
+      }
     } finally {
       setSavingCheckin(false);
     }

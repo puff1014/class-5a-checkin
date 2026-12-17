@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ListChecks, Settings, Tags, X } from 'lucide-react';
 import Jg82QuickTags from './Jg82QuickTags';
-import { isRoutineEffectiveDate, nextRoutineDate, parseRoutineNames, routineNamesOn } from './jg82RoutineSettings';
+import { isRoutineEffectiveDate, todayRoutineDate, parseRoutineNames, routineNamesOn } from './jg82RoutineSettings';
 
 export default function Jg82TeacherSettings({
   tags, routineHistory, earliestDate, showRoutines, routineUnavailable, onSaveTags, onSaveRoutines, onClose,
@@ -26,10 +26,10 @@ export default function Jg82TeacherSettings({
   async function saveRoutines(event) {
     event.preventDefault();
     if (saving || routineUnavailable) return;
-    const earliest = nextRoutineDate();
+    const earliest = todayRoutineDate();
     if (!isRoutineEffectiveDate(effectiveDate, earliest)) {
       setMinDate(earliest);
-      setError('請選擇台灣時間明天或之後的生效日期。');
+      setError('請選擇台灣時間今天或之後的生效日期。');
       return;
     }
     const names = parseRoutineNames(draft);
@@ -44,8 +44,10 @@ export default function Jg82TeacherSettings({
       onClose();
     } catch (err) {
       if (err.code === 'routine-settings-date-changed') {
-        setMinDate(nextRoutineDate());
-        setError('請重新選擇台灣時間明天或之後的生效日期。');
+        setMinDate(todayRoutineDate());
+        setError('請重新選擇台灣時間今天或之後的生效日期。');
+      } else if (err.code === 'routine-settings-checked-in') {
+        setError('這一天已有打卡或教師登記。請改選尚未打卡的日期。');
       } else if (err.code === 'routine-settings-conflict') {
         setError('其他裝置剛更新常規名稱。請關閉後重新開啟設定，再確認要修改的內容。');
       } else {
@@ -86,7 +88,7 @@ export default function Jg82TeacherSettings({
                 setError('');
               }} />
           </label>
-          <p className="jg82-routine-effective">請選明天或之後的日期。生效前的名稱與勾選紀錄會保留。</p>
+          <p className="jg82-routine-effective">今天尚未有人打卡時即可生效，也可以選之後的日期。生效前的紀錄保留原名稱。</p>
           <div className="jg82-routine-fields">
             {draft.map((name, index) => (
               <label key={index}>

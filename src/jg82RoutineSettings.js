@@ -5,13 +5,11 @@ const startDate = '2026-11-01';
 
 const taipeiDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' });
 
-export function nextRoutineDate(now = new Date()) {
-  const date = new Date(`${taipeiDate.format(now)}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + 1);
-  return date.toISOString().slice(0, 10);
+export function todayRoutineDate(now = new Date()) {
+  return taipeiDate.format(now);
 }
 
-export function isRoutineEffectiveDate(date, earliest = nextRoutineDate()) {
+export function isRoutineEffectiveDate(date, earliest = todayRoutineDate()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < earliest) return false;
   const parsed = new Date(`${date}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
@@ -40,4 +38,16 @@ export function routineTasksOn(history, date) {
     id: routineKeys[index],
     isRoutine: true,
   }));
+}
+
+export function hasRoutineDayRecords(record) {
+  return Boolean(record && (
+    record.checkinTime || record.status || record.manualAtt ||
+    Object.keys(record.completedTasks ?? {}).length ||
+    Object.values(record.manualTasks ?? {}).some(Boolean)
+  ));
+}
+
+export function sameRoutineNames(first, second) {
+  return first.length === second.length && first.every((name, index) => name === second[index]);
 }
