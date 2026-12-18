@@ -66,29 +66,30 @@
 }
 
 .jg82-sailboat {
-  width: clamp(39px, 3.2vw, 58px);
+  width: clamp(44px, 3.9vw, 74px);
   overflow: visible;
 }
 
 .jg82-sailboat-hull {
   transform-origin: 50% 75%;
-  animation: jg82-sail 5s ease-in-out infinite;
+  animation: jg82-sail 4.6s ease-in-out infinite;
 }
 
 .jg82-sailboat-waves {
-  animation: jg82-swell 5s ease-in-out infinite;
+  animation: jg82-swell 4.6s ease-in-out infinite;
 }
 
 @keyframes jg82-sail {
-  0%, 100% { transform: translate(-3px, 0) rotate(-3deg); }
-  30% { transform: translate(1px, -3px) rotate(2deg); }
-  55% { transform: translate(4px, -1px) rotate(4deg); }
-  80% { transform: translate(0, 2px) rotate(-1deg); }
+  0%, 100% { transform: translate(-3px, 1px) rotate(-9deg); }
+  28% { transform: translate(0, -6px) rotate(-3deg); }
+  55% { transform: translate(5px, -2px) rotate(9deg); }
+  80% { transform: translate(0, 3px) rotate(2deg); }
 }
 
 @keyframes jg82-swell {
-  0%, 100% { transform: translateX(2px); }
-  55% { transform: translateX(-3px); }
+  0%, 100% { transform: translate(3px, 0); }
+  35% { transform: translate(0, 1px); }
+  65% { transform: translate(-4px, -1px); }
 }
 
 .jg82-settings button, .jg82-settings select, .jg82-month select {
