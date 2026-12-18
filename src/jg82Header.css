@@ -14,7 +14,14 @@
   gap: 12px;
 }
 
-.jg82-brand { column-gap: clamp(13px, 1.1vw, 21px); }
+.jg82-brand {
+  --jg82-title-size: clamp(30px, 3.35vw, 64px);
+  --jg82-motto-size: clamp(13px, 1.16vw, 21px);
+  --jg82-motto-gap: 8px;
+  --jg82-version-size: clamp(12px, .75vw, 14px);
+  --jg82-brandmark-gap: 3px;
+  column-gap: clamp(13px, 1.1vw, 21px);
+}
 
 .jg82-brand-text {
   display: grid;
@@ -25,7 +32,7 @@
   display: flex;
   align-items: baseline;
   gap: 14px;
-  font-size: clamp(30px, 3.35vw, 64px);
+  font-size: var(--jg82-title-size);
   font-weight: 900;
   line-height: 1.18;
   white-space: nowrap;
@@ -43,22 +50,22 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 3px;
+  gap: var(--jg82-brandmark-gap);
   flex: none;
 }
 
 .jg82-version {
   white-space: nowrap;
   color: #536579;
-  font-size: 12px;
+  font-size: var(--jg82-version-size);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .jg82-motto {
-  margin-top: 8px;
+  margin-top: var(--jg82-motto-gap);
   color: #405d73;
-  font-size: clamp(13px, 1.16vw, 21px);
+  font-size: var(--jg82-motto-size);
   line-height: 1.4;
   white-space: nowrap;
   text-align-last: justify;
@@ -66,30 +73,37 @@
 }
 
 .jg82-sailboat {
-  width: clamp(44px, 3.9vw, 74px);
+  /* The boat and version label share the full title and motto height. */
+  height: calc(1.18 * var(--jg82-title-size) + var(--jg82-motto-gap) + 1.4 * var(--jg82-motto-size)
+    - 1.1 * var(--jg82-version-size) - var(--jg82-brandmark-gap));
+  width: auto;
   overflow: visible;
 }
 
+@property --jg82-sail-phase {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 .jg82-sailboat-hull {
-  transform-origin: 50% 75%;
-  animation: jg82-sail 4.6s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 50% 80%;
+  transform: translate(calc(.7px * cos(var(--jg82-sail-phase))), calc(.6px * sin(var(--jg82-sail-phase))))
+    rotate(calc(1.6deg * cos(var(--jg82-sail-phase))));
+  animation: jg82-gentle-sail 2.56s linear infinite;
 }
 
 .jg82-sailboat-waves {
-  animation: jg82-swell 4.6s ease-in-out infinite;
+  animation: jg82-current 1.28s linear infinite;
 }
 
-@keyframes jg82-sail {
-  0%, 100% { transform: translate(-3px, 1px) rotate(-9deg); }
-  28% { transform: translate(0, -6px) rotate(-3deg); }
-  55% { transform: translate(5px, -2px) rotate(9deg); }
-  80% { transform: translate(0, 3px) rotate(2deg); }
+@keyframes jg82-gentle-sail {
+  to { --jg82-sail-phase: 360deg; }
 }
 
-@keyframes jg82-swell {
-  0%, 100% { transform: translate(3px, 0); }
-  35% { transform: translate(0, 1px); }
-  65% { transform: translate(-4px, -1px); }
+@keyframes jg82-current {
+  to { transform: translateX(-16px); }
 }
 
 .jg82-settings button, .jg82-settings select, .jg82-month select {
@@ -251,6 +265,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .jg82-sailboat-hull, .jg82-sailboat-waves, .jg82-stripe::after { animation: none; }
+  .jg82-sailboat-hull { transform: none; }
   .jg82-stripe::after { display: none; }
 }
 
